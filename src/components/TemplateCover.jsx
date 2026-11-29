@@ -126,8 +126,19 @@ export function DesktopTemplatePreview({ template, eager, source, fallback, setS
 export default function TemplateCover({ template, eager = false, className = '', liveDesktop = false }) {
   const fallback = defaultTemplateCover(template?.code);
   const [source, setSource] = useState(() => templateCoverUrl(template));
+  const imgRef = useRef(null);
 
   useEffect(() => setSource(templateCoverUrl(template)), [template?.code, template?.thumbnail, template?.thumbnail_url]);
+
+  // Pre-decode eager catalog images off-main-thread to eliminate scroll-in jank
+  useEffect(() => {
+    const el = imgRef.current;
+    if (!el || !eager) return undefined;
+    const decodeNow = () => { el.decode?.().catch(() => {}); };
+    if (el.complete) decodeNow();
+    else el.addEventListener('load', decodeNow, { once: true });
+    return () => el.removeEventListener('load', decodeNow);
+  }, [source, eager]);
 
   if (liveDesktop) {
     return (
@@ -145,6 +156,7 @@ export default function TemplateCover({ template, eager = false, className = '',
   return (
     <div className={`template-cover ${className}`.trim()}>
       <img
+        ref={imgRef}
         src={source}
         alt={`Sampul template ${template?.name || 'Daymoment'}`}
         width="400"

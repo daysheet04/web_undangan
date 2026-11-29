@@ -1,12 +1,42 @@
-import React, { useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { post } from '../lib/api.js';
 
-export default function FeedbackSection() {
+function FeedbackSection() {
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedName, setSubmittedName] = useState('');
+  const [sectionEl, setSectionEl] = useState(null);
+  const [risen, setRisen] = useState(false);
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    if (!sectionEl) return undefined;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      setRisen(true);
+      setSettled(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setRisen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.24, rootMargin: '0px 0px -20% 0px' },
+    );
+    io.observe(sectionEl);
+    return () => io.disconnect();
+  }, [sectionEl]);
+
+  useEffect(() => {
+    if (!risen) return undefined;
+    const t = window.setTimeout(() => setSettled(true), 1080);
+    return () => window.clearTimeout(t);
+  }, [risen]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -109,7 +139,12 @@ export default function FeedbackSection() {
   };
 
   return (
-    <section className="feedback-section" id="saran" aria-labelledby="feedback-heading">
+    <section
+      ref={setSectionEl}
+      className={`feedback-section anim-rise${risen ? ' is-risen' : ''}${settled ? ' is-settled' : ''}`}
+      id="saran"
+      aria-labelledby="feedback-heading"
+    >
       <div className="feedback-container">
         <div className="feedback-copy">
           <span className="eyebrow">Kotak Saran &amp; Kritik</span>
@@ -274,3 +309,5 @@ export default function FeedbackSection() {
     </section>
   );
 }
+
+export default memo(FeedbackSection);

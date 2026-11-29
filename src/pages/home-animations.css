@@ -1,0 +1,774 @@
+/* ==========================================================================
+   Daymoment Homepage — Smooth 60 FPS Entrance Animations & Render Hygiene
+   Strictly preserves existing visual design, layout, colors & typography.
+   1. Hero: Left-to-right staggered slide + glossy mirror "kring" sheen & glint
+   2. Templates (#templates): Smooth staggered fade-up from bottom to top
+   3. Steps (#cara-kerja): Zero-CLS left-to-right typewriter heading + L->R step reveal
+   4. Feedback (#saran): Smooth top-to-bottom descent
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0. 60 FPS SCROLL & COMPOSITING HYGIENE (Invisible to design, zero stutter)
+   -------------------------------------------------------------------------- */
+/* Avoid costly per-frame backdrop-filter GPU readbacks during scroll */
+body.homepage:not(.affiliate-landing) .hero-phone-badge {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(13, 40, 48, 0.92) !important;
+}
+
+body.homepage:not(.affiliate-landing) .feedback-contact-card,
+body.homepage:not(.affiliate-landing) .feedback-highlight-item {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: #ffffff !important;
+}
+
+body.homepage:not(.affiliate-landing) .anim-rise.is-settled .feedback-contact-card,
+body.homepage:not(.affiliate-landing) .feedback-highlight-item {
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease !important;
+}
+
+/* Release unnecessary permanent GPU layer promotions */
+body.homepage:not(.affiliate-landing) .template-card,
+body.homepage:not(.affiliate-landing) .template-cover img,
+body.homepage:not(.affiliate-landing) .steps-grid article,
+body.homepage:not(.affiliate-landing) .hero-phone-slide,
+body.homepage:not(.affiliate-landing) .phone-mockup.hero-phone,
+body.homepage:not(.affiliate-landing) .site-footer {
+  will-change: auto !important;
+}
+
+/* Pause idle floating notes & offscreen animations as soon as Hero leaves viewport */
+body.homepage:not(.affiliate-landing) .hero.is-hero-offscreen .floating-note,
+body.homepage:not(.affiliate-landing) .hero.is-hero-offscreen .hero-mirror-sheen,
+body.homepage:not(.affiliate-landing) .hero.is-hero-offscreen .hero-mirror-glint {
+  animation-play-state: paused !important;
+  will-change: auto !important;
+}
+
+/* Prevent subtle repaint cost on side hardware button pseudo-elements */
+body.homepage:not(.affiliate-landing) .phone-mockup::before,
+body.homepage:not(.affiliate-landing) .phone-mockup::after {
+  filter: none !important;
+}
+
+body.homepage:not(.affiliate-landing) .templates-section,
+body.homepage:not(.affiliate-landing) .steps-section,
+body.homepage:not(.affiliate-landing) .feedback-section {
+  contain: layout style;
+}
+
+/* --------------------------------------------------------------------------
+   1. HERO: Left-to-Right Entrance + Glossy Mirror "Kring" Sheen & Spark Glint
+   -------------------------------------------------------------------------- */
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter {
+  position: relative;
+}
+
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-copy > * {
+  opacity: 0;
+  animation: dmHeroSlideLR 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-copy > :nth-child(1) {
+  animation-delay: 0.05s;
+}
+
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-copy > :nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-copy > :nth-child(3) {
+  animation-delay: 0.23s;
+}
+
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-copy > :nth-child(4) {
+  animation-delay: 0.32s;
+}
+
+@keyframes dmHeroSlideLR {
+  0% {
+    opacity: 0;
+    transform: translate3d(-38px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-visual {
+  opacity: 0;
+  animation: dmHeroVisualLR 0.76s cubic-bezier(0.16, 1, 0.3, 1) 0.18s forwards;
+}
+
+@keyframes dmHeroVisualLR {
+  0% {
+    opacity: 0;
+    transform: translate3d(-30px, 0, 0) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Clip specular mirror sheen cleanly inside existing curved .hero-arch */
+body.homepage:not(.affiliate-landing) .hero-arch {
+  overflow: hidden;
+}
+
+body.homepage:not(.affiliate-landing) .hero-mirror-sheen {
+  position: absolute;
+  top: -18%;
+  bottom: -18%;
+  left: -65%;
+  width: 58%;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(14, 131, 136, 0.1) 24%,
+    rgba(255, 255, 255, 0.96) 50%,
+    rgba(162, 232, 226, 0.45) 68%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-110%, 0, 0) skewX(-22deg);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: dmMirrorSheenSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.52s forwards;
+}
+
+@keyframes dmMirrorSheenSweep {
+  0% {
+    transform: translate3d(-110%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(380%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+/* Crisp glass sheen sweeping diagonally across the phone screen in sync */
+body.homepage:not(.affiliate-landing) .hero-phone-screen::after {
+  content: "";
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  left: -70%;
+  width: 56%;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 38%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(255, 255, 255, 0.24) 62%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-100%, 0, 0) skewX(-22deg);
+  opacity: 0;
+  animation: dmPhoneGlassSheen 0.92s cubic-bezier(0.22, 1, 0.36, 1) 0.64s forwards;
+}
+
+@keyframes dmPhoneGlassSheen {
+  0% {
+    transform: translate3d(-100%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(390%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+/* Delicate 4-ray specular "kring!" glints on visible left mirror rim (inside 185px arc) */
+body.homepage:not(.affiliate-landing) .hero-mirror-glint {
+  position: absolute;
+  top: 70px;
+  left: 34px;
+  width: 44px;
+  height: 44px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0) rotate(-32deg);
+  will-change: transform, opacity;
+  animation: dmMirrorKringPop 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.68s forwards;
+}
+
+body.homepage:not(.affiliate-landing) .hero-mirror-glint.is-second {
+  top: auto;
+  bottom: 48px;
+  left: 22px;
+  width: 34px;
+  height: 34px;
+  animation-delay: 0.96s;
+}
+
+@keyframes dmMirrorKringPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.15) rotate(-35deg);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1.18) rotate(4deg);
+  }
+  68% {
+    opacity: 0.88;
+    transform: scale(0.86) rotate(18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.1) rotate(42deg);
+  }
+}
+
+/* Release will-change after hero glint finishes */
+body.homepage:not(.affiliate-landing) .hero.is-glint-done .hero-mirror-sheen,
+body.homepage:not(.affiliate-landing) .hero.is-glint-done .hero-mirror-glint {
+  will-change: auto;
+}
+
+/* --------------------------------------------------------------------------
+   2. TEMPLATES (#templates): Per-Card Scroll Reveal Fade-Up (Bottom -> Top)
+   Each template card animates individually as you scroll to it, one by one
+   Pure GPU translate3d + opacity (60 FPS, zero blur, zero layout shift)
+   -------------------------------------------------------------------------- */
+/* Note: opacity 0.001 (0/255 visually) keeps tiles pre-rasterized ahead of scroll */
+body.homepage:not(.affiliate-landing) .anim-catalog .section-heading,
+body.homepage:not(.affiliate-landing) .anim-catalog .template-category-filter-wrap {
+  opacity: 0.001;
+  transform: translate3d(0, 22px, 0);
+  will-change: transform, opacity;
+}
+
+body.homepage:not(.affiliate-landing) .anim-catalog.is-header-revealed .section-heading {
+  animation: dmCatalogFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both;
+}
+
+body.homepage:not(.affiliate-landing) .anim-catalog.is-header-revealed .template-category-filter-wrap {
+  animation: dmCatalogFadeUp 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
+body.homepage:not(.affiliate-landing) .anim-catalog.is-header-settled .section-heading,
+body.homepage:not(.affiliate-landing) .anim-catalog.is-header-settled .template-category-filter-wrap {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+@keyframes dmCatalogFadeUp {
+  from {
+    opacity: 0.001;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+body.homepage:not(.affiliate-landing) .anim-catalog .template-card {
+  opacity: 0.001;
+  transform: translate3d(0, 40px, 0);
+  will-change: transform, opacity !important;
+}
+
+body.homepage:not(.affiliate-landing) .anim-catalog .template-card.is-visible {
+  animation: dmCardFadeUp 0.66s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-d, 0ms) both;
+}
+
+@keyframes dmCardFadeUp {
+  from {
+    opacity: 0.001;
+    transform: translate3d(0, 40px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Release animation fill & GPU layers per-card once fade-up finishes so :hover stays crisp */
+body.homepage:not(.affiliate-landing) .anim-catalog .template-card.is-settled {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  will-change: auto !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body.homepage:not(.affiliate-landing) .anim-catalog .template-card.is-settled:hover {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. STEPS (#cara-kerja): Zero-CLS Left-to-Right Typewriter + L->R Step Reveal
+   -------------------------------------------------------------------------- */
+body.homepage:not(.affiliate-landing) .steps-type-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+body.homepage:not(.affiliate-landing) .steps-type-ghost {
+  visibility: hidden;
+}
+
+body.homepage:not(.affiliate-landing) .steps-type-live {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  contain: layout paint;
+}
+
+body.homepage:not(.affiliate-landing) .steps-type-caret {
+  display: inline-block;
+  width: 2.5px;
+  height: 0.88em;
+  margin-left: 3px;
+  vertical-align: -0.08em;
+  border-radius: 2px;
+  background: #0e8388;
+  opacity: 0;
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter.is-started .steps-type-caret:not(.is-done) {
+  animation: dmCaretBlink 0.7s steps(2, start) infinite;
+}
+
+body.homepage:not(.affiliate-landing) .steps-type-caret.is-done {
+  animation: dmCaretFade 0.5s ease 0.35s forwards;
+}
+
+@keyframes dmCaretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes dmCaretFade {
+  to { opacity: 0; }
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter .section-heading .eyebrow {
+  opacity: 0.001;
+  transform: translate3d(-18px, 0, 0);
+  transition: opacity 0.42s ease, transform 0.46s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter.is-started .section-heading .eyebrow {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter .steps-grid article {
+  opacity: 0.001;
+  transform: translate3d(-32px, 0, 0);
+  will-change: transform, opacity !important;
+  transition:
+    opacity 0.48s ease calc(0.24s + var(--step-i, 0) * 0.17s),
+    transform 0.56s cubic-bezier(0.16, 1, 0.3, 1) calc(0.24s + var(--step-i, 0) * 0.17s),
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter.is-started .steps-grid article {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter .step-type-title,
+body.homepage:not(.affiliate-landing) .anim-typewriter .step-type-desc {
+  opacity: 0.001;
+  transform: translate3d(-16px, 0, 0);
+  transition:
+    opacity 0.42s ease calc(0.36s + var(--step-i, 0) * 0.17s),
+    transform 0.46s cubic-bezier(0.16, 1, 0.3, 1) calc(0.36s + var(--step-i, 0) * 0.17s);
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter .step-type-desc {
+  transition-delay: calc(0.44s + var(--step-i, 0) * 0.17s);
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter.is-started .step-type-title,
+body.homepage:not(.affiliate-landing) .anim-typewriter.is-started .step-type-desc {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+body.homepage:not(.affiliate-landing) .anim-typewriter.is-done .steps-grid article {
+  will-change: auto !important;
+  transition-delay: 0s;
+}
+
+/* --------------------------------------------------------------------------
+   4. FEEDBACK (#saran): Smooth Top-to-Bottom Descent
+   -------------------------------------------------------------------------- */
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > .eyebrow,
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > h2,
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > p,
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-contact-card,
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-card-wrapper {
+  opacity: 0.001;
+  transform: translate3d(0, -48px, 0) scale(0.985);
+  will-change: transform, opacity;
+  transition:
+    opacity 0.56s ease var(--rise-d, 0s),
+    transform 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--rise-d, 0s) !important;
+}
+
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > .eyebrow { --rise-d: 0.02s; }
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > h2 { --rise-d: 0.1s; }
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > p { --rise-d: 0.18s; }
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-contact-card:nth-child(1) { --rise-d: 0.26s; }
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-contact-card:nth-child(2) { --rise-d: 0.36s; }
+body.homepage:not(.affiliate-landing) .anim-rise .feedback-card-wrapper { --rise-d: 0.16s; }
+
+body.homepage:not(.affiliate-landing) .anim-rise.is-risen .feedback-copy > .eyebrow,
+body.homepage:not(.affiliate-landing) .anim-rise.is-risen .feedback-copy > h2,
+body.homepage:not(.affiliate-landing) .anim-rise.is-risen .feedback-copy > p,
+body.homepage:not(.affiliate-landing) .anim-rise.is-risen .feedback-contact-card,
+body.homepage:not(.affiliate-landing) .anim-rise.is-risen .feedback-card-wrapper {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Release entrance transition & GPU layers cleanly once settled so card hover stays snappy */
+body.homepage:not(.affiliate-landing) .anim-rise.is-settled .feedback-copy > .eyebrow,
+body.homepage:not(.affiliate-landing) .anim-rise.is-settled .feedback-copy > h2,
+body.homepage:not(.affiliate-landing) .anim-rise.is-settled .feedback-copy > p,
+body.homepage:not(.affiliate-landing) .anim-rise.is-settled .feedback-contact-card,
+body.homepage:not(.affiliate-landing) .anim-rise.is-settled .feedback-card-wrapper {
+  will-change: auto;
+  transform: none;
+  transition-delay: 0s !important;
+}
+
+/* Lighter shadow on feedback card prevents 48px Gaussian GPU blur cost */
+body.homepage:not(.affiliate-landing) .feedback-card {
+  box-shadow: 0 12px 26px rgba(13, 40, 48, 0.08) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. FLOATING WHATSAPP MINI-CHAT WIDGET (Stateful draft, 60 FPS GPU open)
+   -------------------------------------------------------------------------- */
+body.homepage:not(.affiliate-landing) .home-wa-widget {
+  position: fixed;
+  right: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  z-index: 950;
+  font-family: var(--font-body, 'Inter', sans-serif);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-float {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #25d366;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(37, 211, 102, 0.34), 0 3px 8px rgba(13, 40, 48, 0.14);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-float:hover {
+  background: #1fb857;
+  transform: translate3d(0, -3px, 0) scale(1.04);
+  box-shadow: 0 14px 28px rgba(37, 211, 102, 0.4), 0 4px 10px rgba(13, 40, 48, 0.16);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-float:active {
+  transform: scale(0.95);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-float:focus-visible {
+  outline: 3px solid rgba(37, 211, 102, 0.45);
+  outline-offset: 3px;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup {
+  width: min(344px, calc(100vw - 28px));
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid rgba(13, 40, 48, 0.1);
+  box-shadow: 0 18px 42px rgba(13, 40, 48, 0.18), 0 4px 12px rgba(13, 40, 48, 0.08);
+  transform-origin: bottom right;
+  animation: dmWaPopupIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes dmWaPopupIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px 13px 16px;
+  background: linear-gradient(135deg, #075e54, #0c7466);
+  color: #ffffff;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-brand strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-brand small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-online-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ef088;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-close-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-close-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: scale(1.06);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-body {
+  padding: 13px 14px 10px;
+  background: #f3f1eb;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-bubble {
+  padding: 10px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: #ffffff;
+  color: #153139;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  box-shadow: 0 2px 6px rgba(13, 40, 48, 0.06);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 131, 136, 0.22);
+  background: #ffffff;
+  color: #0e6f74;
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-chip:hover {
+  background: #0e8388;
+  border-color: #0e8388;
+  color: #ffffff;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px 14px;
+  background: #ffffff;
+  border-top: 1px solid rgba(13, 40, 48, 0.08);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #d7e2dd;
+  background: #fafcfa;
+  color: #132c25;
+  font-family: inherit;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  resize: none;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-popup-form textarea:focus {
+  border-color: #25d366;
+  background: #ffffff;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-form-footer small {
+  font-size: 0.69rem;
+  color: #6b7f77;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 10px;
+  border: 0;
+  background: #25d366;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-send-btn:hover {
+  background: #1fb857;
+  transform: translateY(-1px);
+}
+
+body.homepage:not(.affiliate-landing) .home-wa-send-btn:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 640px) {
+  body.homepage:not(.affiliate-landing) .home-wa-widget {
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.homepage:not(.affiliate-landing) .home-wa-float {
+    width: 50px;
+    height: 50px;
+  }
+
+  body.homepage:not(.affiliate-landing) .home-wa-float svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   ACCESSIBILITY: Honor reduced-motion cleanly
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  body.homepage:not(.affiliate-landing) .hero-mirror-sheen,
+  body.homepage:not(.affiliate-landing) .hero-mirror-glint,
+  body.homepage:not(.affiliate-landing) .hero-phone-screen::after {
+    display: none !important;
+  }
+
+  body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-copy > *,
+  body.homepage:not(.affiliate-landing) .hero.anim-hero-enter .hero-visual,
+  body.homepage:not(.affiliate-landing) .anim-catalog .section-heading,
+  body.homepage:not(.affiliate-landing) .anim-catalog .template-category-filter-wrap,
+  body.homepage:not(.affiliate-landing) .anim-catalog .template-card,
+  body.homepage:not(.affiliate-landing) .anim-typewriter .section-heading .eyebrow,
+  body.homepage:not(.affiliate-landing) .anim-typewriter .steps-grid article,
+  body.homepage:not(.affiliate-landing) .anim-typewriter .step-type-title,
+  body.homepage:not(.affiliate-landing) .anim-typewriter .step-type-desc,
+  body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > .eyebrow,
+  body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > h2,
+  body.homepage:not(.affiliate-landing) .anim-rise .feedback-copy > p,
+  body.homepage:not(.affiliate-landing) .anim-rise .feedback-contact-card,
+  body.homepage:not(.affiliate-landing) .anim-rise .feedback-card-wrapper {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

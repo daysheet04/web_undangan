@@ -1,13 +1,17 @@
-import React, { memo, useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout, Loading, ErrorState } from '../components/Layout.jsx';
 import { money } from '../lib/api.js';
 import { useRemote } from '../lib/hooks.js';
 import TemplateCover from '../components/TemplateCover.jsx';
 import HeroPhoneSlideshow from '../components/HeroPhoneSlideshow.jsx';
 import FeedbackSection from '../components/FeedbackSection.jsx';
+import FloatingWhatsAppWidget from '../components/FloatingWhatsAppWidget.jsx';
 import { templatePreviewPath, templateSlug } from '../lib/templateSlug.js';
+import './home-animations.css';
 
 const GMAIL_COMPOSE_URL = 'https://mail.google.com/mail/?view=cm&fs=1&to=daymoment7%40gmail.com&su=Tanya%20%2F%20Order%20Undangan%20Digital%20Daymoment&body=Halo%20Tim%20Daymoment%2C%0A%0ASaya%20ingin%20bertanya%20atau%20memesan%20undangan%20digital%20Daymoment.%20Mohon%20informasinya%20ya.%20Terima%20kasih!';
+
+const STEPS_HEADING_TEXT = 'Pesan Undanganmu Dalam 3 Langkah';
 
 const steps = [
   ['01', 'Pilih Template', 'Temukan template yang paling mewakili karakter dan momen hari bahagiamu.'],
@@ -15,13 +19,14 @@ const steps = [
   ['03', 'Saatnya Berbagi', 'Bagikan undangan pernikahanmu kepada orang tersayang dan ajak mereka hadir dimomen yang paling berarti bagimu'],
 ];
 
-const TemplateCard = memo(function TemplateCard({ template, eager, hidden }) {
+const TemplateCard = memo(function TemplateCard({ template, eager, hidden, orderIndex = 0 }) {
   const slug = templateSlug(template);
   return (
     <article
       className="template-card"
       id={`template-card-${slug}`}
       hidden={hidden}
+      data-card-order={orderIndex}
     >
       <TemplateCover
         template={template}
@@ -54,6 +59,81 @@ function normalizeCategoryFilter(value) {
 
 const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates, loading, error }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [headingEl, setHeadingEl] = useState(null);
+  const [gridEl, setGridEl] = useState(null);
+  const [headerRevealed, setHeaderRevealed] = useState(false);
+  const [headerSettled, setHeaderSettled] = useState(false);
+  const [filterCycle, setFilterCycle] = useState(0);
+
+  // Observe catalog heading separately with strict bottom inset so it triggers on actual scroll
+  useEffect(() => {
+    if (!headingEl) return undefined;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      setHeaderRevealed(true);
+      setHeaderSettled(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setHeaderRevealed(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25, rootMargin: '0px 0px -14% 0px' },
+    );
+    io.observe(headingEl);
+    return () => io.disconnect();
+  }, [headingEl]);
+
+  useEffect(() => {
+    if (!headerRevealed) return undefined;
+    const t = window.setTimeout(() => setHeaderSettled(true), 820);
+    return () => window.clearTimeout(t);
+  }, [headerRevealed]);
+
+  // Observe EACH visible template card individually so cards only animate as you scroll to them,
+  // and stagger one-by-one even when multiple cards enter together (zero React re-renders)
+  useEffect(() => {
+    if (!gridEl || loading) return undefined;
+    const cards = [...gridEl.querySelectorAll('.template-card:not([hidden])')];
+    if (!cards.length) return undefined;
+
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      cards.forEach((card) => card.classList.add('is-visible', 'is-settled'));
+      return undefined;
+    }
+
+    const timers = [];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entering = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => Number(a.target.dataset.cardOrder || 0) - Number(b.target.dataset.cardOrder || 0));
+
+        entering.forEach((entry, batchIdx) => {
+          const card = entry.target;
+          const delayMs = batchIdx * 170;
+          card.style.setProperty('--reveal-d', `${delayMs}ms`);
+          card.classList.add('is-visible');
+          io.unobserve(card);
+          const timer = window.setTimeout(() => {
+            card.classList.add('is-settled');
+          }, 720 + delayMs);
+          timers.push(timer);
+        });
+      },
+      { threshold: 0.16, rootMargin: '0px 0px -14% 0px' },
+    );
+
+    cards.forEach((card) => io.observe(card));
+    return () => {
+      io.disconnect();
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [gridEl, loading, filterCycle, templates.length]);
 
   const categories = useMemo(() => {
     const map = new Map();
@@ -83,9 +163,20 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
     );
   }, [templates, selectedCategory]);
 
+  const handleSelectCategory = (key) => {
+    if (key === selectedCategory) return;
+    setSelectedCategory(key);
+    setFilterCycle((c) => c + 1);
+  };
+
+  let visibleOrder = 0;
+
   return (
-    <section className="templates-section" id="templates">
-      <div className="section-heading">
+    <section
+      className={`templates-section anim-catalog${headerRevealed ? ' is-header-revealed' : ''}${headerSettled ? ' is-header-settled' : ''}`}
+      id="templates"
+    >
+      <div ref={setHeadingEl} className="section-heading">
         <span className="eyebrow">Koleksi pilihan Daymoment</span>
         <h2>Ingin desain simpel, romantis, atau mewah?</h2>
         <p>Temukan desain undangan yang cocok dengan kalian</p>
@@ -103,7 +194,7 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
               aria-selected={selectedCategory === 'all'}
               data-template-category="all"
               className={`template-category-pill${selectedCategory === 'all' ? ' is-active' : ''}`}
-              onClick={() => setSelectedCategory('all')}
+              onClick={() => handleSelectCategory('all')}
             >
               <span>All</span>
               <small>{templates.length}</small>
@@ -116,7 +207,7 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
                 data-template-category={cat.key}
                 key={cat.key}
                 className={`template-category-pill${selectedCategory === cat.key ? ' is-active' : ''}`}
-                onClick={() => setSelectedCategory(cat.key)}
+                onClick={() => handleSelectCategory(cat.key)}
               >
                 <span>{cat.label}</span>
                 <small>{cat.count}</small>
@@ -126,7 +217,7 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
         </div>
       )}
       {loading ? <Loading /> : error ? <ErrorState error={error} /> : (
-        <div className="template-grid">
+        <div key={filterCycle} ref={setGridEl} className="template-grid">
           {!templates.length && (
             <div className="template-empty">
               <span>01</span>
@@ -139,21 +230,133 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
               <span>00</span>
               <h3>Belum ada template pada kategori ini</h3>
               <p>Pilih kategori lain atau tampilkan semua desain undangan.</p>
-              <button type="button" className="button button-secondary" onClick={() => setSelectedCategory('all')}>
+              <button type="button" className="button button-secondary" onClick={() => handleSelectCategory('all')}>
                 Tampilkan semua
               </button>
             </div>
           )}
-          {templates.map((template, index) => (
-            <TemplateCard
-              key={template.id}
-              template={template}
-              eager={index < 3}
-              hidden={selectedCategory !== 'all' && normalizeCategoryFilter(template?.category)?.key !== selectedCategory}
-            />
-          ))}
+          {templates.map((template, index) => {
+            const isHidden = selectedCategory !== 'all'
+              && normalizeCategoryFilter(template?.category)?.key !== selectedCategory;
+            const orderIndex = isHidden ? 0 : visibleOrder++;
+            return (
+              <TemplateCard
+                key={template.id}
+                template={template}
+                eager={index < 6}
+                hidden={isHidden}
+                orderIndex={orderIndex}
+              />
+            );
+          })}
         </div>
       )}
+    </section>
+  );
+});
+
+const StepsSection = memo(function StepsSection() {
+  const [activeStep, setActiveStep] = useState(null);
+  const [sectionEl, setSectionEl] = useState(null);
+  const [started, setStarted] = useState(false);
+  const [done, setDone] = useState(false);
+  const typedTextRef = useRef(null);
+
+  useEffect(() => {
+    if (!sectionEl) return undefined;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      setStarted(true);
+      setDone(true);
+      if (typedTextRef.current) typedTextRef.current.textContent = STEPS_HEADING_TEXT;
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setStarted(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.28, rootMargin: '0px 0px -18% 0px' },
+    );
+    io.observe(sectionEl);
+    return () => io.disconnect();
+  }, [sectionEl]);
+
+  // Zero-re-render rAF typewriter typing directly into a single DOM text node
+  useEffect(() => {
+    if (!started || done) return undefined;
+    const node = typedTextRef.current;
+    if (!node) return undefined;
+    const len = STEPS_HEADING_TEXT.length;
+    const msPerChar = 34;
+    let rafId = 0;
+    let startTime = 0;
+    let lastCount = -1;
+
+    const tick = (now) => {
+      if (!startTime) startTime = now;
+      const count = Math.min(len, Math.floor((now - startTime) / msPerChar));
+      if (count !== lastCount) {
+        lastCount = count;
+        node.textContent = STEPS_HEADING_TEXT.slice(0, count);
+      }
+      if (count < len) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        setDone(true);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [started, done]);
+
+  return (
+    <section
+      ref={setSectionEl}
+      className={`steps-section anim-typewriter${started ? ' is-started' : ''}${done ? ' is-done' : ''}`}
+      id="cara-kerja"
+    >
+      <div className="section-heading">
+        <span className="eyebrow">Langkah Pemesanan</span>
+        <h2 aria-label={STEPS_HEADING_TEXT}>
+          <span className="steps-type-wrap">
+            <span className="steps-type-ghost" aria-hidden="true">{STEPS_HEADING_TEXT}</span>
+            <span className="steps-type-live" aria-hidden="true">
+              <span ref={typedTextRef} />
+              <span className={`steps-type-caret${done ? ' is-done' : ''}`} />
+            </span>
+          </span>
+        </h2>
+      </div>
+      <div className="steps-grid">
+        {steps.map((step, idx) => {
+          const isActive = activeStep === step[0];
+          return (
+            <article
+              key={step[0]}
+              className={isActive ? 'is-active' : ''}
+              style={{ '--step-i': idx }}
+              tabIndex={0}
+              onClick={() => setActiveStep((prev) => (prev === step[0] ? null : step[0]))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setActiveStep((prev) => (prev === step[0] ? null : step[0]));
+                }
+              }}
+            >
+              <span className="step-number">{step[0]}</span>
+              <div>
+                <h3 className="step-type-title">{step[1]}</h3>
+                <p className="step-type-desc">{step[2]}</p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 });
@@ -161,6 +364,26 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
 export default function HomePage() {
   const { data, loading, error } = useRemote('/api/templates');
   const templates = data?.templates || [];
+  const [heroEl, setHeroEl] = useState(null);
+  const [heroOffscreen, setHeroOffscreen] = useState(false);
+  const [glintDone, setGlintDone] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setGlintDone(true), 1950);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (!heroEl || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setHeroOffscreen(!entries[0]?.isIntersecting);
+      },
+      { threshold: 0.02 },
+    );
+    io.observe(heroEl);
+    return () => io.disconnect();
+  }, [heroEl]);
 
   useEffect(() => {
     const hash = window.location.hash.replace(/^#/, '');
@@ -192,8 +415,6 @@ export default function HomePage() {
     };
   }, [loading]);
 
-  const [activeStep, setActiveStep] = useState(null);
-
   const scrollToSection = (e, id) => {
     e.preventDefault();
     const target = document.getElementById(id);
@@ -204,7 +425,10 @@ export default function HomePage() {
   };
 
   return <Layout className="homepage" title="Daymoment — Undangan Pernikahan Digital Elegan & Personal">
-    <section className="hero">
+    <section
+      ref={setHeroEl}
+      className={`hero anim-hero-enter${heroOffscreen ? ' is-hero-offscreen' : ''}${glintDone ? ' is-glint-done' : ''}`}
+    >
       <div className="hero-copy">
         <span className="eyebrow">Undangan Untuk Momen Yang Indah</span>
         <h1>Bagikan Setiap Momen, Dengan Undangan <em>Yang Berkesan</em></h1>
@@ -219,7 +443,32 @@ export default function HomePage() {
         <span className="hero-petal petal-one" />
         <span className="hero-petal petal-two" />
         <span className="hero-petal petal-three" />
-        <div className="hero-arch"><span>made for<br />your story</span></div>
+        <div className="hero-arch">
+          <div className="hero-mirror-sheen" aria-hidden="true" />
+          <svg className="hero-mirror-glint" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+            <defs>
+              <radialGradient id="dmGlintGlowA" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+                <stop offset="45%" stopColor="#9ce5e1" stopOpacity="0.55" />
+                <stop offset="100%" stopColor="#0e8388" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="22" cy="22" r="18" fill="url(#dmGlintGlowA)" />
+            <path d="M22 2 L24.8 19.2 L42 22 L24.8 24.8 L22 42 L19.2 24.8 L2 22 L19.2 19.2 Z" fill="#ffffff" />
+          </svg>
+          <svg className="hero-mirror-glint is-second" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+            <defs>
+              <radialGradient id="dmGlintGlowB" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
+                <stop offset="50%" stopColor="#9ce5e1" stopOpacity="0.48" />
+                <stop offset="100%" stopColor="#0e8388" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="22" cy="22" r="16" fill="url(#dmGlintGlowB)" />
+            <path d="M22 4 L24.5 19.5 L40 22 L24.5 24.5 L22 40 L19.5 24.5 L4 22 L19.5 19.5 Z" fill="#ffffff" />
+          </svg>
+          <span>made for<br />your story</span>
+        </div>
         <div className="phone-mockup hero-phone">
           <div className="phone-speaker" />
           <div className="hero-phone-screen">
@@ -233,31 +482,7 @@ export default function HomePage() {
 
     <TemplateCatalogSection templates={templates} loading={loading} error={error} />
 
-    <section className="steps-section" id="cara-kerja">
-      <div className="section-heading"><span className="eyebrow">Langkah Pemesanan</span><h2>Pesan Undanganmu Dalam 3 Langkah</h2></div>
-      <div className="steps-grid">
-        {steps.map((step) => {
-          const isActive = activeStep === step[0];
-          return (
-            <article
-              key={step[0]}
-              className={isActive ? 'is-active' : ''}
-              tabIndex={0}
-              onClick={() => setActiveStep((prev) => (prev === step[0] ? null : step[0]))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setActiveStep((prev) => (prev === step[0] ? null : step[0]));
-                }
-              }}
-            >
-              <span className="step-number">{step[0]}</span>
-              <div><h3>{step[1]}</h3><p>{step[2]}</p></div>
-            </article>
-          );
-        })}
-      </div>
-    </section>
+    <StepsSection />
 
     <FeedbackSection />
 
@@ -295,5 +520,7 @@ export default function HomePage() {
       </div>
       <small>© {new Date().getFullYear()} Daymoment. Semua hak dilindungi.</small>
     </footer>
+
+    <FloatingWhatsAppWidget />
   </Layout>;
 }

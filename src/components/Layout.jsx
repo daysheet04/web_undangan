@@ -52,10 +52,29 @@ export function Layout({ children, title, className = '', navigation = null }) {
     };
   }, []);
 
-  // Update activeNav and isScrolled on scroll
+  // Update activeNav and isScrolled on scroll (rAF-throttled, cached offsets -> zero layout thrashing)
   useEffect(() => {
     let lastScrolled = window.scrollY > 20;
-    const handleScroll = () => {
+    let lastActive = '';
+    let rafId = 0;
+
+    const metrics = {
+      templatesTop: Infinity,
+      caraKerjaTop: Infinity,
+      maxScroll: Infinity,
+    };
+
+    const measureOffsets = () => {
+      const sy = window.scrollY;
+      const templatesEl = document.getElementById(templateTargetId);
+      const caraKerjaEl = document.getElementById(stepsTargetId);
+      metrics.templatesTop = templatesEl ? templatesEl.getBoundingClientRect().top + sy : Infinity;
+      metrics.caraKerjaTop = caraKerjaEl ? caraKerjaEl.getBoundingClientRect().top + sy : Infinity;
+      metrics.maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
+
+    const runScrollUpdate = () => {
+      rafId = 0;
       const scrollY = window.scrollY;
       if (!lastScrolled && scrollY > 24) {
         lastScrolled = true;
@@ -65,22 +84,51 @@ export function Layout({ children, title, className = '', navigation = null }) {
         setIsScrolled(false);
       }
 
-      const scrollPos = scrollY + 160;
-      const caraKerjaEl = document.getElementById(stepsTargetId);
-      const templatesEl = document.getElementById(templateTargetId);
-      const atBottom = window.innerHeight + scrollY >= document.documentElement.scrollHeight - 24;
+      const atBottom = scrollY >= metrics.maxScroll - 24;
+      let nextActive = 'beranda';
+      if (metrics.caraKerjaTop !== Infinity && (scrollY + 180 >= metrics.caraKerjaTop || (atBottom && scrollY > 40))) {
+        nextActive = stepsTargetId;
+      } else if (metrics.templatesTop !== Infinity && scrollY + 180 >= metrics.templatesTop) {
+        nextActive = templateTargetId;
+      }
 
-      if (caraKerjaEl && (caraKerjaEl.getBoundingClientRect().top <= 180 || (atBottom && scrollY > 40))) {
-        setActiveNav(stepsTargetId);
-      } else if (templatesEl && templatesEl.getBoundingClientRect().top <= 180) {
-        setActiveNav(templateTargetId);
-      } else {
-        setActiveNav('beranda');
+      if (nextActive !== lastActive) {
+        lastActive = nextActive;
+        setActiveNav(nextActive);
       }
     };
-    handleScroll();
+
+    const handleScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(runScrollUpdate);
+      }
+    };
+
+    measureOffsets();
+    runScrollUpdate();
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        measureOffsets();
+        handleScroll();
+      });
+      ro.observe(document.body);
+    }
+
+    const onResize = () => {
+      measureOffsets();
+      handleScroll();
+    };
+
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', onResize);
+    };
   }, [stepsTargetId, templateTargetId, stylesReady]);
 
   // Scroll to URL hash once layout styles are ready and target section mounts (supports async page loading)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { memo, useState, useEffect, useRef, useMemo } from 'react';
 import { templatePhoneCoverUrl, defaultTemplateCover } from './TemplateCover.jsx';
 import { templatePreviewPath } from '../lib/templateSlug.js';
 
@@ -33,10 +33,20 @@ const FALLBACK_HERO_TEMPLATES = [
 function HeroSlideItem({ slide, isActive, eager }) {
   const fallback = defaultTemplateCover(slide.code);
   const [source, setSource] = useState(slide.imageUrl);
+  const imgRef = useRef(null);
 
   useEffect(() => {
     setSource(slide.imageUrl);
   }, [slide.imageUrl]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (!el || !eager) return undefined;
+    const decodeNow = () => { el.decode?.().catch(() => {}); };
+    if (el.complete) decodeNow();
+    else el.addEventListener('load', decodeNow, { once: true });
+    return () => el.removeEventListener('load', decodeNow);
+  }, [source, eager]);
 
   return (
     <div
@@ -50,6 +60,7 @@ function HeroSlideItem({ slide, isActive, eager }) {
         aria-label={`Buka preview template ${slide.name}`}
       >
         <img
+          ref={imgRef}
           src={source}
           alt={`Sampul template undangan pernikahan ${slide.name}`}
           width="236"
@@ -66,9 +77,11 @@ function HeroSlideItem({ slide, isActive, eager }) {
   );
 }
 
-export default function HeroPhoneSlideshow({ templates = [], interval = 3500 }) {
+function HeroPhoneSlideshow({ templates = [], interval = 3500 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const [containerEl, setContainerEl] = useState(null);
   const touchStartX = useRef(null);
   const touchEndX = useRef(null);
 
@@ -86,13 +99,27 @@ export default function HeroPhoneSlideshow({ templates = [], interval = 3500 }) 
   const safeIndex = total > 0 ? currentIndex % total : 0;
   const currentSlide = slides[safeIndex] || slides[0];
 
+  // Pause slideshow timer when Hero scrolls out of view so scroll stays 60 FPS
   useEffect(() => {
-    if (total <= 1 || isPaused) return;
+    if (!containerEl || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setIsVisible(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.05 },
+    );
+    io.observe(containerEl);
+    return () => io.disconnect();
+  }, [containerEl]);
+
+  useEffect(() => {
+    if (total <= 1 || isPaused || !isVisible) return undefined;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setCurrentIndex((prev) => (prev + 1) % total);
     }, interval);
     return () => clearInterval(timer);
-  }, [total, isPaused, interval]);
+  }, [total, isPaused, isVisible, interval]);
 
   const handleTouchStart = (e) => {
     setIsPaused(true);
@@ -109,10 +136,8 @@ export default function HeroPhoneSlideshow({ templates = [], interval = 3500 }) 
     const delta = touchStartX.current - touchEndX.current;
     if (Math.abs(delta) > 36) {
       if (delta > 0) {
-        // Swipe left -> Next
         setCurrentIndex((prev) => (prev + 1) % total);
       } else {
-        // Swipe right -> Previous
         setCurrentIndex((prev) => (prev - 1 + total) % total);
       }
     }
@@ -122,8 +147,12 @@ export default function HeroPhoneSlideshow({ templates = [], interval = 3500 }) 
 
   if (!slides.length) return null;
 
+  const prevIndex = (safeIndex - 1 + total) % total;
+  const nextIndex = (safeIndex + 1) % total;
+
   return (
     <div
+      ref={setContainerEl}
       className="hero-phone-slideshow"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
@@ -132,14 +161,18 @@ export default function HeroPhoneSlideshow({ templates = [], interval = 3500 }) 
       onTouchEnd={handleTouchEnd}
       aria-label="Slideshow template undangan aktif"
     >
-      {slides.map((slide, index) => (
-        <HeroSlideItem
-          key={slide.code || index}
-          slide={slide}
-          isActive={index === safeIndex}
-          eager={index < 2}
-        />
-      ))}
+      {slides.map((slide, index) => {
+        const shouldMount = total <= 2 || index === safeIndex || index === prevIndex || index === nextIndex;
+        if (!shouldMount) return null;
+        return (
+          <HeroSlideItem
+            key={slide.code || index}
+            slide={slide}
+            isActive={index === safeIndex}
+            eager={index === safeIndex || index === nextIndex}
+          />
+        );
+      })}
 
       <div className="hero-phone-gradient" aria-hidden="true" />
 
@@ -186,3 +219,5 @@ export default function HeroPhoneSlideshow({ templates = [], interval = 3500 }) 
     </div>
   );
 }
+
+export default memo(HeroPhoneSlideshow);
