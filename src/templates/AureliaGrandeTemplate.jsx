@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { mediaUrl } from "../lib/api.js";
+import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from "../lib/formGuard.js";
 import TemplateFooter from '../components/TemplateFooter.jsx';
 const A = "/assets/images/templates/aurelia-grande/",
   M = [
@@ -45,6 +46,8 @@ export default function AureliaGrandeTemplate({
   guestName,
   guestSalutation,
   preview,
+  formToken,
+  onFormTokenChange,
 }) {
   const bride = i.bride_nickname || "Nisa",
     groom = i.groom_nickname || "Andi",
@@ -64,7 +67,8 @@ export default function AureliaGrandeTemplate({
     [rsvpFeedback, setRsvpFeedback] = useState({ text: '', type: '' }),
     [rsvpName, setRsvpName] = useState(guestName !== 'Bapak/Ibu/Saudara/i' ? guestName : ''),
     [rsvpAttendance, setRsvpAttendance] = useState('attending'),
-    [rsvpMessage, setRsvpMessage] = useState('');
+    [rsvpMessage, setRsvpMessage] = useState(''),
+    [rsvpHoneypot, setRsvpHoneypot] = useState('');
   const touchStartX = useRef(0);
   const audioRef = useRef(null);
 
@@ -174,17 +178,29 @@ export default function AureliaGrandeTemplate({
     setRsvpFeedback({ text: '', type: '' });
 
     try {
-      const response = await fetch('/api/greetings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
+      let activeToken = String(formToken || '').trim();
+      if (!activeToken && i.slug) {
+        activeToken = await fetchFormToken('greeting', i.slug);
+        onFormTokenChange?.(activeToken);
+      }
+      const payload = buildGuardedPayload(
+        {
           slug: i.slug,
           guest_name: rsvpName.trim(),
           attendance_status: rsvpAttendance,
-          message: rsvpMessage.trim()
-        })
+          message: rsvpMessage.trim(),
+        },
+        { formToken: activeToken, honeypotValue: rsvpHoneypot },
+      );
+      const response = await fetch('/api/greetings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
       });
       const result = await response.json();
+      if (result?.next_form_token) {
+        onFormTokenChange?.(result.next_form_token);
+      }
       if (!response.ok || !result.ok) {
         throw new Error(result.message || 'Ucapan gagal dikirim.');
       }
@@ -196,7 +212,8 @@ export default function AureliaGrandeTemplate({
       };
       setWishes(prev => [newGreeting, ...prev]);
       setRsvpMessage('');
-      setRsvpFeedback({ text: 'Terima kasih, ucapan Anda sudah terkirim.', type: 'success' });
+      setRsvpHoneypot('');
+      setRsvpFeedback({ text: result.message || 'Terima kasih, ucapan Anda sudah terkirim.', type: 'success' });
       window.dispatchEvent(new CustomEvent('daymoment:greeting-sent', { detail: { greeting: newGreeting } }));
     } catch (err) {
       setRsvpFeedback({ text: err.message || 'Terjadi kesalahan saat mengirim.', type: 'error' });
@@ -329,6 +346,16 @@ export default function AureliaGrandeTemplate({
     rsvp: (
       <Panel title="Konfirmasi Kehadiran" eyebrow="R.S.V.P.">
         <form onSubmit={handleRsvpSubmit}>
+          <input
+            type="text"
+            name={HONEYPOT_FIELD}
+            value={rsvpHoneypot}
+            onChange={(e) => setRsvpHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            style={HONEYPOT_INPUT_STYLE}
+          />
           <input
             name="guest_name"
             value={rsvpName}

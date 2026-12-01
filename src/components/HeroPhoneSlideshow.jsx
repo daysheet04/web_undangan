@@ -77,7 +77,7 @@ function HeroSlideItem({ slide, isActive, eager }) {
   );
 }
 
-function HeroPhoneSlideshow({ templates = [], interval = 3500 }) {
+function HeroPhoneSlideshow({ templates = [], interval = 3500, viewLabel = 'Lihat', categoryFallback = 'Undangan Digital' }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
@@ -90,10 +90,10 @@ function HeroPhoneSlideshow({ templates = [], interval = 3500 }) {
     return list.map((item) => ({
       code: item.code,
       name: item.name || 'Daymoment',
-      category: item.category || 'Undangan Digital',
+      category: item.category || categoryFallback,
       imageUrl: templatePhoneCoverUrl(item),
     }));
-  }, [templates]);
+  }, [templates, categoryFallback]);
 
   const total = slides.length;
   const safeIndex = total > 0 ? currentIndex % total : 0;
@@ -188,7 +188,7 @@ function HeroPhoneSlideshow({ templates = [], interval = 3500 }) {
               <strong className="hero-phone-badge-title">{currentSlide.name}</strong>
             </div>
             <span className="hero-phone-badge-cta">
-              Lihat
+              {viewLabel}
               <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
                 <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
               </svg>

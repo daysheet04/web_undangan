@@ -11,10 +11,8 @@ export function buildReferralNavigation(referralCode, { scoped = false, showSeco
     homeHref: referralPath,
     templateHref: `${referralPath}#affiliate-products`,
     templateTargetId: 'affiliate-products',
-    templateLabel: 'Template',
     stepsHref: `${referralPath}#affiliate-order-steps`,
     stepsTargetId: 'affiliate-order-steps',
-    stepsLabel: 'Langkah Pemesanan',
     showSecondary,
     showAffiliate: false,
   };

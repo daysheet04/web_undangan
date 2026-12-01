@@ -3,15 +3,16 @@ import { Layout, Loading, ErrorState } from '../components/Layout.jsx';
 import { money } from '../lib/api.js';
 import { trackAffiliateClick, trackAffiliateView } from '../lib/affiliateTraffic.js';
 import { useRemote } from '../lib/hooks.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
+import { translatePackageTagline, translateTemplateDescription } from '../lib/siteTranslations.js';
 import { buildReferralNavigation, normalizeReferralCode } from '../lib/referralNavigation.js';
 import { templateSlug } from '../lib/templateSlug.js';
 import TemplateCover from '../components/TemplateCover.jsx';
 
-function partnerWhatsapp(phone, name) {
+function partnerWhatsapp(phone, message) {
   const digits = String(phone || '').replace(/\D/g, '');
   const number = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
   if (!number) return '';
-  const message = `Halo Kak ${name || 'Partner Daymoment'}, saya melihat etalase undangan Daymoment Anda dan ingin bertanya mengenai pemesanan.`;
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
@@ -21,6 +22,9 @@ function displayPhone(phone) {
 }
 
 export default function AffiliateStorePage({ referralCode }) {
+  const { lang, t } = useLanguage();
+  const s = t.affiliateStore;
+  const footer = t.home.footer;
   const code = normalizeReferralCode(referralCode);
   const { data, loading, error } = useRemote(`/api/affiliate-catalog/${encodeURIComponent(code)}`, [code]);
   const suspended = error?.data?.code === 'AFFILIATE_SUSPENDED';
@@ -35,35 +39,35 @@ export default function AffiliateStorePage({ referralCode }) {
     }
   }, [loading, suspended, error, resolvedCode]);
 
-  if (loading) return <Layout className="homepage affiliate-store-page" title="Memeriksa Link Referral — Daymoment" navigation={limitedNavigation}>
+  if (loading) return <Layout className="homepage affiliate-store-page" title={s.loadingTitle} navigation={limitedNavigation}>
     <Loading fullscreen showLabel/>
   </Layout>;
 
-  if (suspended) return <Layout className="homepage affiliate-store-page" title="Link Referral Tidak Aktif — Daymoment" navigation={limitedNavigation}>
+  if (suspended) return <Layout className="homepage affiliate-store-page" title={s.suspendedTitle} navigation={limitedNavigation}>
     <section className="affiliate-referral-unavailable" role="status">
-      <span className="eyebrow">Daymoment Partner</span>
+      <span className="eyebrow">{s.suspendedEyebrow}</span>
       <div className="affiliate-referral-unavailable-icon" aria-hidden="true">!</div>
-      <h1>Link referral sudah tidak aktif.</h1>
-      <p>Akun affiliate pemilik link ini sedang ditangguhkan, sehingga link belum dapat digunakan untuk membuat pesanan baru.</p>
-      <small>Pesanan yang sudah dibuat sebelumnya tetap dapat dilanjutkan melalui halaman pembayaran atau panel editor masing-masing.</small>
-      <a className="button button-primary" href="/">Lihat template Daymoment</a>
+      <h1>{s.suspendedHeading}</h1>
+      <p>{s.suspendedDesc}</p>
+      <small>{s.suspendedNote}</small>
+      <a className="button button-primary" href="/">{s.suspendedCta}</a>
     </section>
   </Layout>;
 
-  if (error) return <Layout className="homepage affiliate-store-page" title="Link Referral — Daymoment" navigation={limitedNavigation}>
+  if (error) return <Layout className="homepage affiliate-store-page" title={s.errorTitle} navigation={limitedNavigation}>
     <ErrorState error={error} homeHref={referralPath}/>
   </Layout>;
 
   const partnerName = data.partner.display_name;
   const partnerPhone = displayPhone(data.partner.phone);
-  const partnerWhatsappUrl = partnerWhatsapp(data.partner.phone, partnerName);
+  const partnerWhatsappUrl = partnerWhatsapp(data.partner.phone, s.waMessage(partnerName));
 
-  return <Layout className="homepage affiliate-store-page" title="Pilihan Undangan — Daymoment" navigation={storeNavigation}>
+  return <Layout className="homepage affiliate-store-page" title={s.pageTitle} navigation={storeNavigation}>
     <section className="affiliate-store-hero" id="affiliate-home">
       <div className="affiliate-store-hero-copy">
-        <span className="eyebrow">Koleksi pilihan partner Daymoment</span>
-        <h1>Temukan undangan yang terasa seperti kisahmu.</h1>
-        <p>Jelajahi template dan paket pilihan partner kami. Setiap pembelian melalui halaman ini otomatis tercatat menggunakan kode referral <strong>{code}</strong>.</p>
+        <span className="eyebrow">{s.heroEyebrow}</span>
+        <h1>{s.heroHeading}</h1>
+        <p>{s.heroDescLead}<strong>{code}</strong>.</p>
         <a
           className="button button-primary"
           href="#affiliate-products"
@@ -73,15 +77,15 @@ export default function AffiliateStorePage({ referralCode }) {
             targetType: 'hero_cta',
             targetLabel: 'Lihat pilihan produk',
           })}
-        >Lihat pilihan produk</a>
+        >{s.heroCta}</a>
         <div className="affiliate-partner-contact">
-          <div><small>Partner Daymoment</small><strong>{partnerName}</strong></div>
+          <div><small>{s.partnerLabel}</small><strong>{partnerName}</strong></div>
           {partnerWhatsappUrl && (
             <a
               href={partnerWhatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Hubungi ${partnerName} melalui WhatsApp`}
+              aria-label={s.waAria(partnerName)}
               onClick={() => trackAffiliateClick({
                 referralCode: resolvedCode,
                 pageType: 'storefront',
@@ -102,20 +106,20 @@ export default function AffiliateStorePage({ referralCode }) {
     <section className="affiliate-store-products" id="affiliate-products">
       <>
         <div className="section-heading">
-          <span className="eyebrow">Etalase {partnerName}</span>
-          <h2>Produk yang direkomendasikan</h2>
-          <p>Hanya paket yang dipilih oleh partner ini yang ditampilkan.</p>
+          <span className="eyebrow">{s.showcaseEyebrow(partnerName)}</span>
+          <h2>{s.showcaseHeading}</h2>
+          <p>{s.showcaseSub}</p>
         </div>
-        {!data.templates.length ? <div className="affiliate-store-empty"><span>01</span><h3>Etalase sedang disiapkan</h3><p>Partner ini belum memilih produk untuk ditampilkan.</p></div> : <div className="affiliate-store-grid">
+        {!data.templates.length ? <div className="affiliate-store-empty"><span>01</span><h3>{s.emptyTitle}</h3><p>{s.emptyDesc}</p></div> : <div className="affiliate-store-grid">
           {data.templates.map((template, index) => <article className="affiliate-store-card" id={`affiliate-template-${templateSlug(template)}`} key={template.id}>
             <TemplateCover template={template} eager={index < 2} />
             <div className="affiliate-store-card-body">
-              <div className="template-meta"><span>{template.category}</span><span>{template.package_count} paket pilihan</span></div>
+              <div className="template-meta"><span>{template.category}</span><span>{s.selectedPackages(template.package_count)}</span></div>
               <h3>{template.name}</h3>
-              <p>{template.description}</p>
+              <p>{translateTemplateDescription(template, lang)}</p>
               <div className="affiliate-store-packages">
                 {template.packages.map((product) => <div key={product.id}>
-                  <span><b>{product.name}</b><small>{product.tagline}</small></span>
+                  <span><b>{product.name}</b><small>{translatePackageTagline(product, lang)}</small></span>
                   <strong>{money(product.price)}</strong>
                   <a
                     href={`/order?template=${encodeURIComponent(template.code)}&package=${encodeURIComponent(product.code)}&ref=${encodeURIComponent(code)}`}
@@ -127,7 +131,7 @@ export default function AffiliateStorePage({ referralCode }) {
                       templateCode: template.code,
                       packageCode: product.code,
                     })}
-                  >Pilih</a>
+                  >{s.chooseBtn}</a>
                 </div>)}
               </div>
               <a
@@ -140,7 +144,7 @@ export default function AffiliateStorePage({ referralCode }) {
                   targetLabel: `Preview ${template.name}`,
                   templateCode: template.code,
                 })}
-              >Lihat preview template <span>→</span></a>
+              >{s.previewLink} <span>→</span></a>
             </div>
           </article>)}
         </div>}
@@ -149,28 +153,28 @@ export default function AffiliateStorePage({ referralCode }) {
 
     <section className="steps-section affiliate-store-order-steps" id="affiliate-order-steps">
       <div className="section-heading">
-        <span className="eyebrow">Cara pemesanan melalui partner</span>
-        <h2>Tiga langkah menuju undanganmu</h2>
-        <p>Kode referral <strong>{code}</strong> akan tetap tercatat otomatis selama proses pemesanan.</p>
+        <span className="eyebrow">{s.stepsEyebrow}</span>
+        <h2>{s.stepsHeading}</h2>
+        <p>{s.stepsSubLead}<strong>{code}</strong>{s.stepsSubTail}</p>
       </div>
       <div className="steps-grid">
-        <article><span className="step-number">01</span><h3>Pilih produk</h3><p>Tentukan template dan paket yang paling sesuai dari etalase partner.</p></article>
-        <article><span className="step-number">02</span><h3>Lengkapi pesanan</h3><p>Isi data pemesan lalu selesaikan pembayaran sesuai petunjuk.</p></article>
-        <article><span className="step-number">03</span><h3>Edit dan bagikan</h3><p>Personalisasi undanganmu di panel editor, kemudian terbitkan dan bagikan.</p></article>
+        {s.steps.map((step) => (
+          <article key={step[0]}><span className="step-number">{step[0]}</span><h3>{step[1]}</h3><p>{step[2]}</p></article>
+        ))}
       </div>
     </section>
 
     <footer className="site-footer" role="contentinfo">
-      <a className="brand brand-light brand-wordmark-footer" href={referralPath} aria-label="Daymoment, kembali ke beranda etalase partner"><img className="brand-logo brand-logo-wordmark" src="/assets/images/brand/daymoment-logo-white.webp" alt="Daymoment" width="175" height="42" loading="lazy" decoding="async"/></a>
-      <p>Undangan digital yang dibuat untuk merayakan setiap cerita.</p>
-      <div className="footer-socials" aria-label="Media sosial Daymoment">
+      <a className="brand brand-light brand-wordmark-footer" href={referralPath} aria-label={s.footerBrandAria}><img className="brand-logo brand-logo-wordmark" src="/assets/images/brand/daymoment-logo-white.webp" alt="Daymoment" width="175" height="42" loading="lazy" decoding="async"/></a>
+      <p>{s.footerTagline}</p>
+      <div className="footer-socials" aria-label={footer.socialsAria}>
         <a className="footer-social-link" href="https://www.instagram.com/daymoment_id" target="_blank" rel="noopener noreferrer" aria-label="Instagram Daymoment"><SocialIcon type="instagram"/><span>Instagram</span></a>
         <a className="footer-social-link" href="https://tiktok.com/@daymoment.id" target="_blank" rel="noopener noreferrer" aria-label="TikTok Daymoment"><SocialIcon type="tiktok"/><span>TikTok</span></a>
         <a className="footer-social-link" href="https://facebook.com/daymoment.id" target="_blank" rel="noopener noreferrer" aria-label="Facebook Daymoment"><SocialIcon type="facebook"/><span>Facebook</span></a>
         <a className="footer-social-link" href="https://wa.me/6285111451135" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Daymoment"><SocialIcon type="whatsapp"/><span>WhatsApp</span></a>
-        <a className="footer-social-link" href="https://mail.google.com/mail/?view=cm&fs=1&to=daymoment7%40gmail.com&su=Tanya%20%2F%20Order%20Undangan%20Digital%20Daymoment&body=Halo%20Tim%20Daymoment%2C%0A%0ASaya%20ingin%20bertanya%20atau%20memesan%20undangan%20digital%20Daymoment.%20Mohon%20informasinya%20ya.%20Terima%20kasih!" target="_blank" rel="noopener noreferrer" aria-label="Email Daymoment via Gmail"><SocialIcon type="email"/><span>Email</span></a>
+        <a className="footer-social-link" href={footer.gmailUrl} target="_blank" rel="noopener noreferrer" aria-label="Email Daymoment via Gmail"><SocialIcon type="email"/><span>Email</span></a>
       </div>
-      <small>© {new Date().getFullYear()} Daymoment. Semua hak dilindungi.</small>
+      <small>© {new Date().getFullYear()} {footer.copyright}</small>
     </footer>
   </Layout>;
 }

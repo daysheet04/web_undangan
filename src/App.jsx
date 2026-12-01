@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState } from 'react';
+import { LanguageProvider } from './lib/LanguageContext.jsx';
 
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
 const AffiliateLandingPage = lazy(() => import('./pages/AffiliateLandingPage.jsx'));
@@ -34,5 +35,5 @@ export default function App() {
   else if ((match = path.match(/^\/success\/([a-f0-9]{64})$/))) page = <SuccessPage token={match[1]} />;
   else if ((match = path.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/))) page = <InvitationPage slug={match[1]} />;
   else if (!page) page = <NotFoundPage />;
-  return <Suspense fallback={<RouteLoading />}>{page}</Suspense>;
+  return <LanguageProvider><Suspense fallback={<RouteLoading />}>{page}</Suspense></LanguageProvider>;
 }

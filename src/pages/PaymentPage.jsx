@@ -2,13 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Layout, Loading, ErrorState } from '../components/Layout.jsx';
 import { money, post } from '../lib/api.js';
 import { useRemote } from '../lib/hooks.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
+import { translatePaymentStatus } from '../lib/siteTranslations.js';
 import { buildReferralNavigation, normalizeReferralCode } from '../lib/referralNavigation.js';
 
 const SNAP_RETURN_STORAGE_PREFIX = 'daymoment:snap-return:';
-const NOTICE_PAYMENT_PENDING = 'Instruksi pembayaran sudah dibuat. Setelah membayar, klik Cek Status Pembayaran.';
-const NOTICE_PAYMENT_INCOMPLETE = 'Pembayaran belum diselesaikan. Kamu dapat membuka pembayaran kembali.';
-const NOTICE_PAYMENT_ERROR = 'Pembayaran gagal diproses. Silakan coba kembali.';
-const NOTICE_PAYMENT_VERIFYING = 'Memverifikasi pembayaran…';
 
 function shouldUseSnapRedirect() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
@@ -56,7 +54,7 @@ function clearSnapReturnFlag(code) {
   }
 }
 
-function loadSnap({ scriptUrl, clientKey }) {
+function loadSnap({ scriptUrl, clientKey }, errMsg) {
   return new Promise((resolve, reject) => {
     if (window.snap) {
       resolve(window.snap);
@@ -65,7 +63,7 @@ function loadSnap({ scriptUrl, clientKey }) {
     const existing = document.querySelector(`script[src="${scriptUrl}"]`);
     if (existing) {
       existing.addEventListener('load', () => resolve(window.snap), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Gagal memuat halaman pembayaran Midtrans.')), { once: true });
+      existing.addEventListener('error', () => reject(new Error(errMsg)), { once: true });
       return;
     }
     const script = document.createElement('script');
@@ -73,16 +71,18 @@ function loadSnap({ scriptUrl, clientKey }) {
     script.dataset.clientKey = clientKey;
     script.async = true;
     script.onload = () => resolve(window.snap);
-    script.onerror = () => reject(new Error('Gagal memuat halaman pembayaran Midtrans.'));
+    script.onerror = () => reject(new Error(errMsg));
     document.head.appendChild(script);
   });
 }
 
 export default function PaymentPage({ code }) {
+  const { lang, t } = useLanguage();
+  const pm = t.payment;
   const { data, loading, error, reload } = useRemote(`/api/orders/${code}`, [code]);
   const [working, setWorking] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [noticeState, setNoticeState] = useState({ type: '', status: '' });
   const editorUrl = data?.order?.editor_url;
   const referralCode = normalizeReferralCode(
     new URLSearchParams(window.location.search).get('ref') || data?.order?.affiliate_referral_code || '',
@@ -96,7 +96,7 @@ export default function PaymentPage({ code }) {
 
   const hasLoadedOrder = Boolean(!loading && !error && data?.order);
 
-  const checkStatus = useCallback(async (quiet = false, { pendingNotice = '' } = {}) => {
+  const checkStatus = useCallback(async (quiet = false, { pendingType = '' } = {}) => {
     setChecking(true);
     try {
       const result = await post(`/api/orders/${code}/payment-status`, {});
@@ -104,9 +104,11 @@ export default function PaymentPage({ code }) {
         window.location.href = result.redirect;
         return;
       }
-      setNotice(result.payment_status === 'pending'
-        ? (pendingNotice || 'Pembayaran belum diterima. Selesaikan pembayaran, lalu cek kembali.')
-        : `Status pembayaran: ${result.payment_status}.`);
+      if (result.payment_status === 'pending') {
+        setNoticeState({ type: pendingType || 'notReceived', status: '' });
+      } else {
+        setNoticeState({ type: 'status', status: result.payment_status || '' });
+      }
       reload();
     } catch (failure) {
       if (!quiet) window.showToast?.(failure.message, 'error');
@@ -134,17 +136,17 @@ export default function PaymentPage({ code }) {
     clearSnapReturnFlag(code);
     setWorking(false);
 
-    let initialNotice = NOTICE_PAYMENT_INCOMPLETE;
-    let pendingNotice = NOTICE_PAYMENT_INCOMPLETE;
+    let initialType = 'incomplete';
+    let pendingType = 'incomplete';
     if (txStatus === 'settlement' || txStatus === 'capture') {
-      initialNotice = NOTICE_PAYMENT_VERIFYING;
-      pendingNotice = '';
+      initialType = 'verifying';
+      pendingType = '';
     } else if (txStatus === 'pending') {
-      initialNotice = NOTICE_PAYMENT_PENDING;
-      pendingNotice = NOTICE_PAYMENT_PENDING;
+      initialType = 'pending';
+      pendingType = 'pending';
     }
-    setNotice(initialNotice);
-    checkStatus(true, { pendingNotice });
+    setNoticeState({ type: initialType, status: '' });
+    checkStatus(true, { pendingType });
   }, [code, hasLoadedOrder, editorUrl, checkStatus]);
 
   useEffect(() => {
@@ -152,13 +154,21 @@ export default function PaymentPage({ code }) {
       setWorking(false);
       if (event.persisted && readSnapReturnFlag(code)) {
         clearSnapReturnFlag(code);
-        setNotice(NOTICE_PAYMENT_INCOMPLETE);
-        checkStatus(true, { pendingNotice: NOTICE_PAYMENT_INCOMPLETE });
+        setNoticeState({ type: 'incomplete', status: '' });
+        checkStatus(true, { pendingType: 'incomplete' });
       }
     };
     window.addEventListener('pageshow', handlePageShow);
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, [code, checkStatus]);
+
+  const resolvedNotice = noticeState.type === 'pending' ? pm.noticePending
+    : noticeState.type === 'incomplete' ? pm.noticeIncomplete
+    : noticeState.type === 'error' ? pm.noticeError
+    : noticeState.type === 'verifying' ? pm.noticeVerifying
+    : noticeState.type === 'notReceived' ? pm.noticeNotReceived
+    : noticeState.type === 'status' ? pm.noticeStatusPrefix(translatePaymentStatus(noticeState.status, lang))
+    : '';
 
   if (loading) return <Layout className="payment-page" navigation={referralNav}><Loading fullscreen /></Layout>;
   if (error) return <Layout className="payment-page" navigation={referralNav}><ErrorState error={error} homeHref={referralHomeHref} /></Layout>;
@@ -166,7 +176,7 @@ export default function PaymentPage({ code }) {
 
   const pay = async () => {
     setWorking(true);
-    setNotice('');
+    setNoticeState({ type: '', status: '' });
     let redirecting = false;
     try {
       const result = await post(`/api/orders/${code}/payment-token`, {});
@@ -181,15 +191,15 @@ export default function PaymentPage({ code }) {
         window.location.assign(result.redirectUrl);
         return;
       }
-      const snap = await loadSnap(result);
+      const snap = await loadSnap(result, pm.errLoadMidtrans);
       snap.pay(result.token, {
         onSuccess: () => checkStatus(),
         onPending: () => {
-          setNotice(NOTICE_PAYMENT_PENDING);
-          checkStatus(true, { pendingNotice: NOTICE_PAYMENT_PENDING });
+          setNoticeState({ type: 'pending', status: '' });
+          checkStatus(true, { pendingType: 'pending' });
         },
-        onError: () => setNotice(NOTICE_PAYMENT_ERROR),
-        onClose: () => setNotice(NOTICE_PAYMENT_INCOMPLETE),
+        onError: () => setNoticeState({ type: 'error', status: '' }),
+        onClose: () => setNoticeState({ type: 'incomplete', status: '' }),
       });
     } catch (failure) {
       window.showToast?.(failure.message, 'error');
@@ -198,28 +208,28 @@ export default function PaymentPage({ code }) {
     }
   };
 
-  return <Layout className="payment-page" title={`Pembayaran ${order.order_code} — Daymoment`} navigation={referralNav}>
+  return <Layout className="payment-page" title={pm.pageTitle(order.order_code)} navigation={referralNav}>
     <section className="flow-page payment-flow">
-      <a className="back-link" href={referralHomeHref}>← Kembali ke beranda</a>
+      <a className="back-link" href={referralHomeHref}>{pm.backHome}</a>
       <div className="payment-card">
         <div className="payment-icon"><svg viewBox="0 0 64 64"><rect x="8" y="15" width="48" height="36" rx="8"/><path d="M8 26h48M18 40h12"/></svg></div>
-        <span className={`status-badge ${order.payment_status}`}><i/> {order.payment_status === 'paid' ? 'Pembayaran Berhasil' : 'Menunggu Pembayaran'}</span>
-        <h1>Selesaikan pembayaran</h1>
-        <p>Editor undangan akan terbuka otomatis setelah pembayaran berhasil diverifikasi oleh Midtrans.</p>
+        <span className={`status-badge ${order.payment_status}`}><i/> {order.payment_status === 'paid' ? pm.statusPaid : pm.statusPending}</span>
+        <h1>{pm.heading}</h1>
+        <p>{pm.description}</p>
         <dl className="order-details">
-          <div><dt>Kode order</dt><dd>{order.order_code}</dd></div>
-          <div><dt>Nama pemesan</dt><dd>{order.customer_name}</dd></div>
-          <div><dt>Template</dt><dd>{order.template_name}</dd></div>
-          <div><dt>Paket</dt><dd>{order.package_name}</dd></div>
-          <div><dt>Total</dt><dd>{money(order.package_price)}</dd></div>
-          <div><dt>Status pembayaran</dt><dd>{order.payment_status}</dd></div>
+          <div><dt>{pm.orderCodeLabel}</dt><dd>{order.order_code}</dd></div>
+          <div><dt>{pm.customerNameLabel}</dt><dd>{order.customer_name}</dd></div>
+          <div><dt>{pm.templateLabel}</dt><dd>{order.template_name}</dd></div>
+          <div><dt>{pm.packageLabel}</dt><dd>{order.package_name}</dd></div>
+          <div><dt>{pm.totalLabel}</dt><dd>{money(order.package_price)}</dd></div>
+          <div><dt>{pm.paymentStatusLabel}</dt><dd>{translatePaymentStatus(order.payment_status, lang)}</dd></div>
         </dl>
-        {notice && <div className="payment-notice">{notice}</div>}
+        {resolvedNotice && <div className="payment-notice">{resolvedNotice}</div>}
         <div className="payment-actions">
-          <button className="button button-primary button-wide" type="button" onClick={pay} disabled={working || checking}>{working ? 'Membuka Midtrans…' : 'Bayar Sekarang'}</button>
-          <button className="button button-secondary button-wide" type="button" onClick={() => checkStatus()} disabled={working || checking}>{checking ? 'Memeriksa…' : 'Cek Status Pembayaran'}</button>
+          <button className="button button-primary button-wide" type="button" onClick={pay} disabled={working || checking}>{working ? pm.openingMidtrans : pm.payNow}</button>
+          <button className="button button-secondary button-wide" type="button" onClick={() => checkStatus()} disabled={working || checking}>{checking ? pm.checkingStatus : pm.checkStatus}</button>
         </div>
-        <small className="secure-note">🔒 Pembayaran diproses melalui Midtrans. Editor tidak dapat diakses sebelum lunas.</small>
+        <small className="secure-note">{pm.secureNote}</small>
       </div>
     </section>
   </Layout>;

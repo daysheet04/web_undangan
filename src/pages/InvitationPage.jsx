@@ -1,6 +1,13 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorState } from '../components/Layout.jsx';
 import { mediaUrl } from '../lib/api.js';
+import {
+  buildGuardedPayload,
+  fetchFormToken,
+  HONEYPOT_FIELD,
+  HONEYPOT_INPUT_STYLE,
+  syncFormTokenAcrossPage,
+} from '../lib/formGuard.js';
 import { useBodyClass, useDocumentTitle, useHeadLinks, useLegacyScripts, useRemote } from '../lib/hooks.js';
 import { useInvitationRealtime } from '../lib/realtime.js';
 import TemplateFooter from '../components/TemplateFooter.jsx';
@@ -23,9 +30,9 @@ function canonicalCode(c) {
 const TEMPLATE_RUNTIME={
   java_vibes:{title:'Java Vibes — Daymoment',font:'https://fonts.googleapis.com/css2?family=Italianno&family=Marcellus&family=Manrope:wght@400;500;600&display=swap',css:'/assets/css/templates/puspa-jawi.css?v=20261110-envelope-pos2',script:'/assets/js/templates/puspa-jawi.js?v=20261104-smooth-v13'},
   puspa_jawi:{title:'Java Vibes — Daymoment',font:'https://fonts.googleapis.com/css2?family=Italianno&family=Marcellus&family=Manrope:wght@400;500;600&display=swap',css:'/assets/css/templates/puspa-jawi.css?v=20261110-envelope-pos2',script:'/assets/js/templates/puspa-jawi.js?v=20261104-smooth-v13'},
-  lunara_azure:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261115-rsvp-fix'},
-  butterfly_blum:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261115-rsvp-fix'},
-  butterfly_bloom:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261115-rsvp-fix'}
+  lunara_azure:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261201-antibot-v1'},
+  butterfly_blum:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261201-antibot-v1'},
+  butterfly_bloom:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261201-antibot-v1'}
   ,aurelia_grande:{title:'Aurelia Grande — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/aurelia-grande.css?v=20261110-cover-mobile-v1',script:'/assets/js/templates/aurelia-grande.js?v=20260928-1'}
   ,verdant_vow:{title:'Verdant Vow — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Italianno&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/verdant-vow.css?v=20261019-01',script:null}
   ,vintage_classic:{title:'Vintage Classic — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Courier+Prime:wght@400&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/vintage-classic.css?v=20261123-colors',script:null}
@@ -46,8 +53,33 @@ export default function InvitationPage({slug,templateCode,preview=false}){
   const path=preview?(token?`/api/editor/${token}`:`/api/templates/${templateCode}${previewPkg?`?package=${encodeURIComponent(previewPkg)}`:''}`):`/api/invitations/${slug}${window.location.search}`;
   const state=useRemote(path,[path]);
   const [submittedGreetings,setSubmittedGreetings]=useState([]);
+  const [formToken,setFormToken]=useState('');
+  const formTokenSlugRef=useRef('');
   const invitationKey=state.data?.invitation?.id||slug||templateCode||'';
   useEffect(()=>setSubmittedGreetings([]),[invitationKey]);
+  useEffect(()=>{
+    window.__daymomentFormGuard={buildGuardedPayload,fetchFormToken,syncFormTokenAcrossPage,HONEYPOT_FIELD};
+    return undefined;
+  },[]);
+  useEffect(()=>{
+    if(preview)return;
+    const nextSlug=String(state.data?.invitation?.slug||slug||'').trim();
+    const serverToken=String(state.data?.form_token||'').trim();
+    if(!nextSlug||!serverToken)return;
+    if(formTokenSlugRef.current!==nextSlug||!formToken){
+      formTokenSlugRef.current=nextSlug;
+      setFormToken(serverToken);
+    }
+  },[preview,slug,state.data?.invitation?.slug,state.data?.form_token,formToken]);
+  useEffect(()=>{
+    if(preview)return undefined;
+    const onTokenUpdated=(event)=>{
+      const next=String(event.detail?.token||'').trim();
+      if(next)setFormToken(next);
+    };
+    window.addEventListener('daymoment:form-token-updated',onTokenUpdated);
+    return ()=>window.removeEventListener('daymoment:form-token-updated',onTokenUpdated);
+  },[preview]);
   useEffect(()=>{
     if(preview)return undefined;
     const receiveGreeting=(event)=>{
@@ -114,7 +146,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
     document.head.appendChild(link);
     return () => link.remove();
   }, [isLunaraRuntime, runtime?.script]);
-  const supportingScripts = ['/assets/js/preview.js?v=20261108-1', '/assets/js/greeting.js?v=20260927-1'];
+  const supportingScripts = ['/assets/js/preview.js?v=20261108-1', '/assets/js/greeting.js?v=20261201-antibot-v1'];
   const legacyScripts = !runtime?.script ? [] : isLunaraRuntime
     ? [runtime.script, ...supportingScripts]
     : [...supportingScripts, runtime.script];
@@ -179,7 +211,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
   }
   else {invitation=preview?withFallbacks(state.data.invitation):state.data.invitation;media=state.data.media||[];giftAccounts=state.data.giftAccounts||[];const seen=new Set();greetings=[...submittedGreetings,...(state.data.greetings||[])].filter((item)=>item?.id&&!seen.has(item.id)&&seen.add(item.id));guestName=state.data.guestName||guestName;guestSalutation=state.data.guestSalutation||guestSalutation;}
   const Template=activeCode==='vintage_classic'?VintageClassicTemplate:activeCode==='verdant_vow'?VerdantVowTemplate:activeCode==='aurelia_grande'?AureliaGrandeTemplate:activeCode==='lunara_azure'?LunaraAzureTemplate:PuspaJawi;
-  return <Suspense fallback={<InvitationLoading/>}><Template invitation={invitation} media={media} giftAccounts={giftAccounts} greetings={greetings} guestName={guestName} guestSalutation={guestSalutation} preview={preview}/></Suspense>;
+  return <Suspense fallback={<InvitationLoading/>}><Template invitation={invitation} media={media} giftAccounts={giftAccounts} greetings={greetings} guestName={guestName} guestSalutation={guestSalutation} preview={preview} formToken={formToken} onFormTokenChange={setFormToken}/></Suspense>;
 }
 
 function InvitationDeactivatedScreen({ error, isExpired = false }) {
@@ -239,7 +271,7 @@ function InvitationLoading(){
 
 function withFallbacks(value){const fallback=sample(value);for(const key of Object.keys(fallback)){if(value[key]===null||value[key]===undefined||String(value[key]).trim()==='')value={...value,[key]:fallback[key]};}return value}
 
-function PuspaJawi({invitation:i,media,giftAccounts,greetings,guestName,guestSalutation,preview}){
+function PuspaJawi({invitation:i,media,giftAccounts,greetings,guestName,guestSalutation,preview,formToken}){
   const groom=i.groom_nickname||'Andi',bride=i.bride_nickname||'Nisa',limit=Math.max(1,Number(i.gallery_limit)||5),photos=media.slice(0,limit);
   const cover=mediaUrl(i.cover_image),bridePhoto=mediaUrl(i.bride_photo||media[0]?.file_path||i.cover_image),groomPhoto=mediaUrl(i.groom_photo||media[1]?.file_path||i.cover_image);
   const stagePhoto=mediaUrl(i.stage_photo || i.custom_couple_image || i.cover_image);
@@ -430,7 +462,7 @@ function PuspaJawi({invitation:i,media,giftAccounts,greetings,guestName,guestSal
       <section className="jawi-section jawi-events-section jawi-events-v2"><div className="jawi-events-scenery" aria-hidden="true"/><div className="jawi-events-routes" aria-hidden="true"><i/><i/><i/></div><Heading small="Rangkaian Acara" title="Lokasi & Waktu"/><div className="event-date-lockup jawi-reveal" data-reveal="seal-stamp"><span>{new Date(`${eventDate}T12:00:00`).toLocaleDateString('id-ID',{month:'long'})}</span><strong>{new Date(`${eventDate}T12:00:00`).getDate()}</strong><span>{new Date(`${eventDate}T12:00:00`).getFullYear()}</span></div><div className="jawi-events-grid"><EventCard type="akad" invitation={i}/><EventCard type="reception" invitation={i}/></div></section>
       <section className="jawi-section jawi-story-section jawi-story-v2"><div className="jawi-story-scenery" aria-hidden="true"/><div className="jawi-story-stitches" aria-hidden="true"><i/><i/><i/></div><div className="story-gate story-manuscript jawi-reveal" data-reveal="story-gate"><Heading small="Kisah Kami" title={<>Berawal,<br/>Bertumbuh,<br/>Berlabuh</>}/><div className="story-copy"><span aria-hidden="true">Satu kisah · satu tujuan</span><p data-live="love_story">{i.love_story||'Berawal dari pertemuan sederhana, tumbuh menjadi persahabatan, lalu keyakinan untuk berjalan bersama.'}</p></div><img className="story-thread-ornament" src={`${A}puspa-story-thread-v1.webp`} alt="" decoding="async"/></div></section>
       <section className="jawi-section jawi-gallery-section jawi-gallery-v2"><div className="jawi-gallery-scenery" aria-hidden="true"/><div className="jawi-gallery-registers" aria-hidden="true"><i/><i/><i/></div><img className="gallery-studio-ornament gallery-studio-left" src={`${A}puspa-gallery-studio-ornament-v1.webp`} alt="" decoding="async"/><img className="gallery-studio-ornament gallery-studio-right" src={`${A}puspa-gallery-studio-ornament-v1.webp`} alt="" decoding="async"/><Heading small="Potret Bahagia" title="Galeri Kisah Kami"/><div className={`jawi-gallery-track gallery-count-${Math.min(photos.length||limit,5)}`}>{photos.length?photos.map((photo,index)=><figure className="jawi-reveal jawi-clickable-photo" data-reveal="gallery-card" key={photo.id} style={{'--gallery-rot': `${index % 2 === 0 ? -4 : 4}deg`, '--gallery-target-rot': `${index % 2 === 0 ? -1.5 : 2}deg`, '--gallery-x': `${index % 2 === 0 ? -35 : 35}px`}} onClick={()=>openGalleryPhoto(index)} role="button" tabIndex={0} aria-label={`Lihat foto galeri ${index+1} ukuran penuh`} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGalleryPhoto(index);}}}><img className="gallery-image" decoding="async" src={mediaUrl(photo.file_path)} alt={`Momen pasangan ${index+1}`}/><figcaption><span>{String(index+1).padStart(2,'0')}</span> Galeri</figcaption></figure>):['Pertemuan','Perjalanan','Lamaran','Hari Bahagia','Selamanya'].slice(0,limit).map((caption,index)=><figure className="gallery-empty jawi-reveal jawi-clickable-photo" data-reveal="gallery-card" key={caption} style={{'--gallery-rot': `${index % 2 === 0 ? -4 : 4}deg`, '--gallery-target-rot': `${index % 2 === 0 ? -1.5 : 2}deg`, '--gallery-x': `${index % 2 === 0 ? -35 : 35}px`}} onClick={()=>openGalleryPhoto(index)} role="button" tabIndex={0} aria-label={`Lihat foto ${caption} ukuran penuh`} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGalleryPhoto(index);}}}><figcaption><span>{String(index+1).padStart(2,'0')}</span> Galeri</figcaption></figure>)}</div></section>
-      {i.has_gift&&<GiftSection accounts={giftAccounts}/>} {i.has_wishes&&<RsvpSection invitation={i} guestName={guestName} greetings={greetings} preview={preview}/>}
+      {i.has_gift&&<GiftSection accounts={giftAccounts}/>} {i.has_wishes&&<RsvpSection invitation={i} guestName={guestName} greetings={greetings} preview={preview} formToken={formToken}/>}
       <section className="jawi-section jawi-closing-section jawi-closing-v2">
         <div className="jawi-closing-scenery" aria-hidden="true"/>
         <div className="jawi-closing-contours" aria-hidden="true"><i/><i/><i/></div>
@@ -548,7 +580,7 @@ function GiftSection({accounts}){return <section className="jawi-section jawi-gi
   </div>
 </section>}
 function MovingClouds({className}){return <div className={`moving-clouds ${className}`}><div>{Array.from({length:6},(_,n)=><Cloud key={n}/>)}</div></div>}
-function RsvpSection({invitation:i,guestName,greetings,preview}){return <section className="jawi-section jawi-rsvp-section jawi-rsvp-v2" id="rsvp">
+function RsvpSection({invitation:i,guestName,greetings,preview,formToken}){return <section className="jawi-section jawi-rsvp-section jawi-rsvp-v2" id="rsvp">
   <div className="jawi-rsvp-scenery" aria-hidden="true"/>
   <div className="jawi-rsvp-contours" aria-hidden="true"><i/><i/><i/></div>
   <img className="rsvp-letter-flourish rsvp-letter-flourish-left" src={`${A}puspa-rsvp-stamp-flourish-v1.webp`} alt="" aria-hidden="true" decoding="async"/>
@@ -557,7 +589,7 @@ function RsvpSection({invitation:i,guestName,greetings,preview}){return <section
     <div className="rsvp-stamp-emblem" aria-hidden="true"><i/><span/></div>
     <Heading small="Ucapan & Harapan" title="Turut Berbahagia"/>
     {preview&&<p className="preview-form-badge">Mode preview — form tidak mengirim data</p>}
-    <form className="greeting-form jawi-form jawi-reveal" {...(preview?{'data-preview-form':''}:{'data-greeting-form':''})}><input type="hidden" name="slug" value={i.slug||''}/><div className="form-split"><label><span>Nama</span><input name="guest_name" maxLength="120" required defaultValue={guestName!=='Bapak/Ibu/Saudara/i'?guestName:''} placeholder="Nama Anda"/></label><CustomSelect caption="Kehadiran" name="attendance_status" initial="" label="Pilih kehadiran" options={[["attending",'Hadir'],['not_attending','Tidak Hadir'],['unsure','Masih Ragu']]}/></div><label><span>Ucapan & Doa</span><textarea name="message" maxLength="500" required placeholder="Tuliskan doa hangat..."/><small><span data-message-count>0</span>/500</small></label><button className="jawi-button" type="submit">Kirim Ucapan <Icon name="jawi-arrow"/></button><p className="form-feedback" data-form-feedback/></form>
+    <form className="greeting-form jawi-form jawi-reveal" {...(preview?{'data-preview-form':''}:{'data-greeting-form':''})}><input type="hidden" name="slug" value={i.slug||''}/><input type="hidden" name="_ft" value={formToken||''}/><input type="text" name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" aria-hidden="true" style={HONEYPOT_INPUT_STYLE} defaultValue=""/><div className="form-split"><label><span>Nama</span><input name="guest_name" maxLength="120" required defaultValue={guestName!=='Bapak/Ibu/Saudara/i'?guestName:''} placeholder="Nama Anda"/></label><CustomSelect caption="Kehadiran" name="attendance_status" initial="" label="Pilih kehadiran" options={[["attending",'Hadir'],['not_attending','Tidak Hadir'],['unsure','Masih Ragu']]}/></div><label><span>Ucapan & Doa</span><textarea name="message" maxLength="500" required placeholder="Tuliskan doa hangat..."/><small><span data-message-count>0</span>/500</small></label><button className="jawi-button" type="submit">Kirim Ucapan <Icon name="jawi-arrow"/></button><p className="form-feedback" data-form-feedback/></form>
     <div className="greeting-list jawi-wishes jawi-reveal" data-reveal="left" data-greeting-list>{greetings.length?greetings.map(g=><article className="greeting-item" key={g.id}><div className="greeting-head"><strong>{g.guest_name}</strong><small>{attendance(g.attendance_status)}</small></div><p>{g.message}</p></article>):<div className="greeting-empty" data-empty-greeting>Belum ada ucapan. Jadilah yang pertama mengirimkan doa hangat.</div>}</div>
   </div>
 </section>}

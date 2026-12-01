@@ -4,6 +4,8 @@ import TemplateSwitcherDropdown from '../components/TemplateSwitcherDropdown.jsx
 import { money } from '../lib/api.js';
 import { trackAffiliateClick, trackAffiliateView } from '../lib/affiliateTraffic.js';
 import { useRemote } from '../lib/hooks.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
+import { translatePackageTagline, translateTemplateDescription } from '../lib/siteTranslations.js';
 import { buildReferralNavigation, normalizeReferralCode, referralBackHref } from '../lib/referralNavigation.js';
 import { templatePreviewPath, templateSlug } from '../lib/templateSlug.js';
 
@@ -14,7 +16,7 @@ function PreviewPhone({ template, active }) {
       <iframe
         key={`${template.code}-${active.code}`}
         className="preview-iframe"
-        title={`Preview ${template.name} paket ${active.name}`}
+        title={`Preview ${template.name} — ${active.name}`}
         src={`${templatePreviewPath(template)}?embed=1&package=${active.code}`}
       />
     </div>
@@ -22,6 +24,8 @@ function PreviewPhone({ template, active }) {
 }
 
 export default function TemplatePreviewPage({ code }) {
+  const { lang, t } = useLanguage();
+  const p = t.preview;
   const pageQuery = new URLSearchParams(window.location.search);
   const referralCode = normalizeReferralCode(pageQuery.get('ref'));
   const referralNav = buildReferralNavigation(referralCode);
@@ -99,9 +103,9 @@ export default function TemplatePreviewPage({ code }) {
   const template = data.template;
   const activeRequestedPackage = selectedCode === code ? requestedPackage : '';
   if (activeRequestedPackage && !template.packages.some((item) => item.code === activeRequestedPackage)) {
-    return <Layout className="preview-page" navigation={referralNav}><ErrorState error={new Error('Paket template ini sedang maintenance dan belum tersedia untuk dipilih.')} homeHref={referralHomeHref} /></Layout>;
+    return <Layout className="preview-page" navigation={referralNav}><ErrorState error={new Error(p.errMaintenancePkg)} homeHref={referralHomeHref} /></Layout>;
   }
-  if (!template.packages.length) return <Layout className="preview-page" navigation={referralNav}><ErrorState error={new Error(referralCode ? 'Affiliate ini belum menampilkan paket untuk template tersebut.' : 'Seluruh paket template ini sedang maintenance dan belum tersedia.')} homeHref={referralHomeHref} /></Layout>;
+  if (!template.packages.length) return <Layout className="preview-page" navigation={referralNav}><ErrorState error={new Error(referralCode ? p.errNoPackagesRef : p.errNoPackagesAll)} homeHref={referralHomeHref} /></Layout>;
   const active = template.packages.find((item) => item.code === selected) || template.packages[0];
 
   const handleTemplateSwitch = (nextTemplate) => {
@@ -132,11 +136,11 @@ export default function TemplatePreviewPage({ code }) {
   };
 
   return (
-    <Layout className="preview-page" title={`Preview ${template.name} — Daymoment`} navigation={referralNav}>
+    <Layout className="preview-page" title={p.pageTitle(template.name)} navigation={referralNav}>
       <section className="preview-showcase">
         <div className="preview-info">
           <div className="preview-meta-row">
-            <a className="back-link preview-back-circle" href={referralBackHref(referralCode, templateSlug(template))} aria-label="Kembali ke pilihan" title="Kembali ke pilihan">
+            <a className="back-link preview-back-circle" href={referralBackHref(referralCode, templateSlug(template))} aria-label={p.backAria} title={p.backAria}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <polyline points="15 18 9 12 15 6" />
               </svg>
@@ -144,7 +148,7 @@ export default function TemplatePreviewPage({ code }) {
             <span className="category-pill">{template.category}</span>
           </div>
           <h1>{template.name}</h1>
-          <p>{template.description}</p>
+          <p>{translateTemplateDescription(template, lang)}</p>
 
           <TemplateSwitcherDropdown
             className="preview-template-switcher"
@@ -154,8 +158,8 @@ export default function TemplatePreviewPage({ code }) {
           />
 
           <div className="preview-package-heading">
-            <span>Pilih paket undangan</span>
-            <p>Desain utama tetap sama. Fitur dan jumlah momen menyesuaikan paket.</p>
+            <span>{p.packageHeading}</span>
+            <p>{p.packageSub}</p>
           </div>
 
           <div className="preview-package-grid">
@@ -177,22 +181,22 @@ export default function TemplatePreviewPage({ code }) {
                     }
                   }}
                 >
-                  {item.code === 'signature' && <span className="preview-package-badge">Paling populer</span>}
+                  {item.code === 'signature' && <span className="preview-package-badge">{p.popularBadge}</span>}
                   <div className="preview-package-name">
                     <strong>{item.name}</strong>
                     <b>{money(item.price)}</b>
                   </div>
-                  <p>{item.tagline}</p>
+                  <p>{translatePackageTagline(item, lang)}</p>
                   <div className={`package-photo-demo package-photo-demo-${item.gallery_limit}`}>
                     {Array.from({ length: item.gallery_limit }, (_, index) => (
                       <i key={index}><span>{index + 1}</span></i>
                     ))}
                   </div>
                   <ul>
-                    <li>{item.gallery_limit} foto momen</li>
-                    <li>{item.has_music ? 'Musik undangan' : 'Tanpa musik'}</li>
-                    <li>{item.has_wishes ? 'Ucapan & RSVP' : 'Tanpa ucapan & RSVP'}</li>
-                    <li>{item.has_gift ? 'Amplop digital' : 'Tanpa amplop digital'}</li>
+                    <li>{p.photosFeature(item.gallery_limit)}</li>
+                    <li>{item.has_music ? p.hasMusic : p.noMusic}</li>
+                    <li>{item.has_wishes ? p.hasWishes : p.noWishes}</li>
+                    <li>{item.has_gift ? p.hasGift : p.noGift}</li>
                   </ul>
                   <button
                     type="button"
@@ -203,7 +207,7 @@ export default function TemplatePreviewPage({ code }) {
                     }}
                     aria-pressed={isBeingViewed}
                   >
-                    {isBeingViewed ? 'Sedang dilihat' : `Lihat ${item.name}`}
+                    {isBeingViewed ? p.viewingBtn : p.viewPkgBtn(item.name)}
                   </button>
                 </article>
               );
@@ -226,7 +230,7 @@ export default function TemplatePreviewPage({ code }) {
               }
             }}
           >
-            Pilih Paket {active.name}
+            {p.orderPkgBtn(active.name)}
           </a>
         </div>
 
@@ -234,15 +238,15 @@ export default function TemplatePreviewPage({ code }) {
           <div className="preview-phone-wrap preview-phone-wrap--desktop">
             <div className="preview-phone-label">
               <div className="preview-phone-label-info">
-                <span>Preview <b>{active.name}</b></span>
-                <small>Klik “Buka Undangan” di dalam layar</small>
+                <span>{p.phonePreviewPrefix} <b>{active.name}</b></span>
+                <small>{p.phoneHint}</small>
               </div>
               <a
                 href={`${templatePreviewPath(template)}?embed=1&package=${encodeURIComponent(active.code)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ''}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="preview-direct-link"
-                title={`Buka preview paket ${active.name} tanpa mockup di tab baru`}
+                title={p.openDirectTitle(active.name)}
                 onClick={() => {
                   if (verifiedReferralCode) {
                     trackAffiliateClick({
@@ -256,7 +260,7 @@ export default function TemplatePreviewPage({ code }) {
                   }
                 }}
               >
-                <span>Buka link preview</span>
+                <span>{p.openDirectLink}</span>
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                   <polyline points="15 3 21 3 21 9" />
@@ -274,20 +278,20 @@ export default function TemplatePreviewPage({ code }) {
           className="mobile-preview-modal is-open"
           role="dialog"
           aria-modal="true"
-          aria-label={`Preview paket ${active.name}`}
+          aria-label={`Preview ${active.name}`}
           onClick={() => setMobilePreviewOpen(false)}
         >
           <div className="mobile-preview-dialog" onClick={(event) => event.stopPropagation()}>
             <div className="mobile-preview-toolbar">
               <div className="mobile-preview-toolbar-info">
-                <small>Sedang melihat</small>
+                <small>{p.mobileViewing}</small>
                 <strong>{active.name}</strong>
                 <a
                   href={`${templatePreviewPath(template)}?embed=1&package=${encodeURIComponent(active.code)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ''}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="preview-direct-link"
-                  title={`Buka preview paket ${active.name} tanpa mockup di tab baru`}
+                  title={p.openDirectTitle(active.name)}
                   onClick={() => {
                     if (verifiedReferralCode) {
                       trackAffiliateClick({
@@ -301,7 +305,7 @@ export default function TemplatePreviewPage({ code }) {
                     }
                   }}
                 >
-                  <span>Buka link preview</span>
+                  <span>{p.openDirectLink}</span>
                   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                     <polyline points="15 3 21 3 21 9" />
@@ -312,7 +316,7 @@ export default function TemplatePreviewPage({ code }) {
               <button
                 type="button"
                 className="mobile-preview-close"
-                aria-label="Tutup preview"
+                aria-label={p.mobileCloseAria}
                 onClick={() => setMobilePreviewOpen(false)}
               >
                 <span aria-hidden="true">×</span>

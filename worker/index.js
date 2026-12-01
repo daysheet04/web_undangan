@@ -6,6 +6,7 @@ import editor from './routes/editor.js';
 import publicRoutes from './routes/public.js';
 import {
   applySecurityHeaders,
+  blockDisallowedWorkerHost,
   enforceHttpsRedirect,
   resolveAllowedCorsOrigin,
   serveAssetWithSecurityHeaders,
@@ -16,6 +17,9 @@ import { maskedErrorResponse, normalizeThrownError } from './lib/errors.js';
 const app = new Hono();
 
 app.use('*', async (c, next) => {
+  const blockedHost = blockDisallowedWorkerHost(c.req.raw);
+  if (blockedHost) return blockedHost;
+
   const redirect = enforceHttpsRedirect(c.req.raw);
   if (redirect) return redirect;
 

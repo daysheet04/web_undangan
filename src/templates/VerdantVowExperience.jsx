@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { mediaUrl } from '../lib/api.js';
+import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
 import TemplateFooter from '../components/TemplateFooter.jsx';
 import VerdantOpeningScene from './verdant-vow/VerdantOpeningScene.jsx';
 import VerdantCinematicJourney from './verdant-vow/VerdantCinematicJourney.jsx';
@@ -164,7 +165,7 @@ function Person({ role, name, nickname, photo, displayPhoto, father, mother, onP
   );
 }
 
-export default function VerdantVowExperience({ invitation:i, media=[], giftAccounts=[], greetings=[], guestName='Bapak/Ibu/Saudara/i', preview=false }) {
+export default function VerdantVowExperience({ invitation:i, media=[], giftAccounts=[], greetings=[], guestName='Bapak/Ibu/Saudara/i', preview=false, formToken='', onFormTokenChange }) {
   const groom = i.groom_nickname || 'Raka', bride = i.bride_nickname || 'Alya';
   const groomFull = i.groom_full_name || groom, brideFull = i.bride_full_name || bride;
   const eventDate = i.reception_date || i.akad_date;
@@ -903,6 +904,7 @@ export default function VerdantVowExperience({ invitation:i, media=[], giftAccou
     const guestNameInput = String(formData.get('guest_name') || '').trim();
     const attendanceStatus = formData.get('attendance_status');
     const message = String(formData.get('message') || '').trim();
+    const honeypotValue = String(formData.get(HONEYPOT_FIELD) || '');
 
     if (!guestNameInput || !attendanceStatus || !message) {
       setGreetingFeedback({ text: 'Lengkapi nama, kehadiran, dan ucapan.', type: 'error' });
@@ -913,17 +915,29 @@ export default function VerdantVowExperience({ invitation:i, media=[], giftAccou
     setGreetingFeedback({ text: '', type: '' });
 
     try {
-      const response = await fetch('/api/greetings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
+      let activeToken = String(formToken || '').trim();
+      if (!activeToken && i.slug) {
+        activeToken = await fetchFormToken('greeting', i.slug);
+        onFormTokenChange?.(activeToken);
+      }
+      const payload = buildGuardedPayload(
+        {
           slug: i.slug,
           guest_name: guestNameInput,
           attendance_status: attendanceStatus,
-          message
-        })
+          message,
+        },
+        { formToken: activeToken, honeypotValue },
+      );
+      const response = await fetch('/api/greetings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
       });
       const result = await response.json();
+      if (result?.next_form_token) {
+        onFormTokenChange?.(result.next_form_token);
+      }
       if (!response.ok || !result.ok) {
         throw new Error(result.message || 'Ucapan gagal dikirim.');
       }
@@ -1235,6 +1249,7 @@ export default function VerdantVowExperience({ invitation:i, media=[], giftAccou
         <form className='vv-rsvp-form' {...(preview?{'data-preview-form':''}:{'data-greeting-form':''})} onSubmit={handleGreetingSubmit}>
           <div className='vv-rsvp-form-intro' aria-hidden='true'><span>Konfirmasi kehadiran</span><i>✦</i></div>
           <input type='hidden' name='slug' value={i.slug || ''}/>
+          <input type='text' name={HONEYPOT_FIELD} tabIndex={-1} autoComplete='off' aria-hidden='true' style={HONEYPOT_INPUT_STYLE} defaultValue=''/>
           <div className='vv-form-row'><label><span>Nama</span><input name='guest_name' maxLength='120' required defaultValue={guestName!=='Bapak/Ibu/Saudara/i'?guestName:''} placeholder='Nama Anda'/></label><label><span>Kehadiran</span><select name='attendance_status' required defaultValue=''><option value='' disabled>Pilih kehadiran</option><option value='attending'>Hadir</option><option value='not_attending'>Tidak hadir</option><option value='unsure'>Masih ragu</option></select></label></div>
           <label><span>Ucapan &amp; doa</span><textarea name='message' maxLength='500' required placeholder='Tuliskan doa hangat...' value={greetingMessage} onChange={(e) => setGreetingMessage(e.target.value)}/><small><span data-message-count>{greetingMessage.length}</span>/500</small></label>
           <button type='submit' disabled={submittingGreeting}>{submittingGreeting ? 'Mengirim...' : 'Kirim ucapan'}</button>

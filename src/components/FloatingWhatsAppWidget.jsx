@@ -1,22 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
+import { SITE_TRANSLATIONS } from '../lib/siteTranslations.js';
 
 const WA_PHONE = '6285111451135';
-const DEFAULT_WA_MESSAGE = 'Halo Admin Daymoment, saya ingin bertanya tentang undangan pernikahan digital Daymoment.';
-
-const QUICK_CHIPS = [
-  {
-    label: 'Tanya harga',
-    text: 'Halo Admin Daymoment, boleh minta info daftar harga paket undangan digitalnya?',
-  },
-  {
-    label: 'Cara pesan',
-    text: 'Halo Admin Daymoment, saya tertarik pesan undangan digital. Bagaimana cara pemesanannya?',
-  },
-  {
-    label: 'Konsultasi tema',
-    text: 'Halo Admin Daymoment, saya ingin konsultasi pilihan tema undangan yang cocok untuk acara saya.',
-  },
-];
 
 function WhatsAppLogo({ size = 26 }) {
   return (
@@ -26,11 +11,19 @@ function WhatsAppLogo({ size = 26 }) {
   );
 }
 
-function FloatingWhatsAppWidget() {
+function FloatingWhatsAppWidget({ copy = SITE_TRANSLATIONS.id.home.wa }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [draft, setDraft] = useState(DEFAULT_WA_MESSAGE);
+  const [draft, setDraft] = useState(copy.defaultMessage);
+  const hasCustomDraftRef = useRef(false);
   const widgetRef = useRef(null);
   const textareaRef = useRef(null);
+
+  // Keep default message synced when switching language unless the user typed a custom message
+  useEffect(() => {
+    if (!hasCustomDraftRef.current) {
+      setDraft(copy.defaultMessage);
+    }
+  }, [copy.defaultMessage]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -61,7 +54,7 @@ function FloatingWhatsAppWidget() {
 
   const handleSend = (e) => {
     e?.preventDefault();
-    const message = draft.trim() || DEFAULT_WA_MESSAGE;
+    const message = draft.trim() || copy.defaultMessage;
     const url = `https://wa.me/${WA_PHONE}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -72,7 +65,7 @@ function FloatingWhatsAppWidget() {
         <div
           className="home-wa-popup"
           role="dialog"
-          aria-label="Chat WhatsApp Daymoment"
+          aria-label={copy.dialogAria}
         >
           <div className="home-wa-popup-header">
             <div className="home-wa-popup-brand">
@@ -80,15 +73,15 @@ function FloatingWhatsAppWidget() {
                 <WhatsAppLogo size={20} />
               </span>
               <div>
-                <strong>Admin Daymoment</strong>
-                <small><i className="home-wa-online-dot" aria-hidden="true" />Online • Balas cepat</small>
+                <strong>{copy.adminTitle}</strong>
+                <small><i className="home-wa-online-dot" aria-hidden="true" />{copy.statusText}</small>
               </div>
             </div>
             <button
               type="button"
               className="home-wa-close-btn"
               onClick={() => setIsOpen(false)}
-              aria-label="Tutup kotak pesan WhatsApp"
+              aria-label={copy.closeBtnAria}
             >
               ×
             </button>
@@ -96,16 +89,17 @@ function FloatingWhatsAppWidget() {
 
           <div className="home-wa-popup-body">
             <div className="home-wa-bubble">
-              Halo! Tulis pesanmu di bawah atau pilih topik cepat, lalu klik <b>Kirim</b> untuk lanjut ke WhatsApp.
+              {copy.bubbleLead}<b>{copy.bubbleBold}</b>{copy.bubbleTail}
             </div>
 
-            <div className="home-wa-chips" role="group" aria-label="Pilihan pesan cepat">
-              {QUICK_CHIPS.map((chip) => (
+            <div className="home-wa-chips" role="group" aria-label={copy.chipsAria}>
+              {copy.chips.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
                   className="home-wa-chip"
                   onClick={() => {
+                    hasCustomDraftRef.current = true;
                     setDraft(chip.text);
                     textareaRef.current?.focus();
                   }}
@@ -118,26 +112,29 @@ function FloatingWhatsAppWidget() {
 
           <form className="home-wa-popup-form" onSubmit={handleSend}>
             <label htmlFor="home-wa-message" className="home-wa-sr-only">
-              Tulis pesan WhatsApp
+              {copy.inputLabel}
             </label>
             <textarea
               ref={textareaRef}
               id="home-wa-message"
               rows={3}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                hasCustomDraftRef.current = true;
+                setDraft(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   handleSend();
                 }
               }}
-              placeholder="Tulis pesan untuk Admin Daymoment..."
+              placeholder={copy.placeholder}
             />
             <div className="home-wa-form-footer">
-              <small>Lanjut langsung ke WhatsApp</small>
+              <small>{copy.footerNote}</small>
               <button type="submit" className="home-wa-send-btn">
-                <span>Kirim</span>
+                <span>{copy.sendBtn}</span>
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
                   <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
                 </svg>
@@ -150,7 +147,7 @@ function FloatingWhatsAppWidget() {
           type="button"
           className="home-wa-float"
           onClick={() => setIsOpen(true)}
-          aria-label="Chat WhatsApp Daymoment"
+          aria-label={copy.openBtnAria}
           aria-expanded="false"
         >
           <WhatsAppLogo size={28} />

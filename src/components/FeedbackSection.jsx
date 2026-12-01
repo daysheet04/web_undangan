@@ -1,15 +1,35 @@
-import React, { memo, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { post } from '../lib/api.js';
+import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
+import { SITE_TRANSLATIONS } from '../lib/siteTranslations.js';
 
-function FeedbackSection() {
+function FeedbackSection({ copy = SITE_TRANSLATIONS.id.home.feedback, gmailUrl = SITE_TRANSLATIONS.id.home.footer.gmailUrl }) {
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [formToken, setFormToken] = useState('');
+  const tokenPromiseRef = useRef(null);
   const [status, setStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedName, setSubmittedName] = useState('');
   const [sectionEl, setSectionEl] = useState(null);
   const [risen, setRisen] = useState(false);
   const [settled, setSettled] = useState(false);
+
+  const ensureFormToken = useCallback(async () => {
+    if (formToken) return formToken;
+    if (!tokenPromiseRef.current) {
+      tokenPromiseRef.current = fetchFormToken('feedback')
+        .then((token) => {
+          setFormToken(token);
+          return token;
+        })
+        .finally(() => {
+          tokenPromiseRef.current = null;
+        });
+    }
+    return tokenPromiseRef.current;
+  }, [formToken]);
 
   useEffect(() => {
     if (!sectionEl) return undefined;
@@ -34,9 +54,10 @@ function FeedbackSection() {
 
   useEffect(() => {
     if (!risen) return undefined;
+    ensureFormToken().catch(() => {});
     const t = window.setTimeout(() => setSettled(true), 1080);
     return () => window.clearTimeout(t);
-  }, [risen]);
+  }, [risen, ensureFormToken]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,12 +65,12 @@ function FeedbackSection() {
     const trimmedMessage = message.trim();
 
     if (!trimmedName) {
-      setErrorMessage('Mohon masukkan nama Anda.');
+      setErrorMessage(copy.errNoName);
       setStatus('error');
       return;
     }
     if (!trimmedMessage || trimmedMessage.length < 3) {
-      setErrorMessage('Mohon tuliskan saran atau kritik Anda minimal 3 karakter.');
+      setErrorMessage(copy.errShortMsg);
       setStatus('error');
       return;
     }
@@ -58,15 +79,21 @@ function FeedbackSection() {
     setErrorMessage('');
 
     try {
-      const res = await post('/api/feedback', {
-        name: trimmedName,
-        message: trimmedMessage,
-      });
+      const activeToken = formToken || (await ensureFormToken().catch(() => ''));
+      const payload = buildGuardedPayload(
+        {
+          name: trimmedName,
+          message: trimmedMessage,
+        },
+        { formToken: activeToken, honeypotValue: honeypot },
+      );
+      const res = await post('/api/feedback', payload);
+      if (res?.next_form_token) {
+        setFormToken(res.next_form_token);
+      }
 
       console.log('[Feedback Form] Server response:', res);
 
-      // Jika worker mengabarkan email belum terkirim via server,
-      // jalankan pengiriman langsung via browser klien ke FormSubmit:
       if (res?.emailSent === false) {
         console.warn('[Feedback Form] Worker emailSent false, mengirim langsung via browser FormSubmit...');
         try {
@@ -95,10 +122,13 @@ function FeedbackSection() {
       setSubmittedName(trimmedName);
       setName('');
       setMessage('');
+      setHoneypot('');
       setStatus('success');
-      window.showToast?.(res?.message || 'Terima kasih banyak atas saran dan masukan Anda!');
+      window.showToast?.(res?.message || copy.successToast);
     } catch (err) {
-      // Fallback darurat: jika server worker belum terhubung, kirim langsung via FormSubmit.co
+      if (err?.data?.next_form_token) {
+        setFormToken(err.data.next_form_token);
+      }
       const isNetworkError = !err.status || String(err.message || '').includes('Server belum terhubung');
       if (isNetworkError) {
         try {
@@ -123,7 +153,7 @@ function FeedbackSection() {
             setName('');
             setMessage('');
             setStatus('success');
-            window.showToast?.('Terima kasih banyak atas saran dan masukan Anda!');
+            window.showToast?.(copy.successToast);
             return;
           }
         } catch {
@@ -132,7 +162,7 @@ function FeedbackSection() {
       }
 
       setStatus('error');
-      const msg = err.message || 'Terjadi kendala saat mengirimkan saran. Silakan coba lagi.';
+      const msg = err.message || copy.errFallback;
       setErrorMessage(msg);
       window.showToast?.(msg, 'error');
     }
@@ -147,11 +177,9 @@ function FeedbackSection() {
     >
       <div className="feedback-container">
         <div className="feedback-copy">
-          <span className="eyebrow">Kotak Saran &amp; Kritik</span>
-          <h2 id="feedback-heading">Saran Anda Sangat Penting Bagi Kami</h2>
-          <p>
-            Punya kritik mengenai pelayanan kami? Menemukan kendala di website? Atau memiliki ide fitur baru yang ingin Anda temukan di Daymoment? Tuliskan masukan Anda langsung kepada kami.
-          </p>
+          <span className="eyebrow">{copy.eyebrow}</span>
+          <h2 id="feedback-heading">{copy.heading}</h2>
+          <p>{copy.description}</p>
 
           <div className="feedback-highlights">
             <a
@@ -159,7 +187,7 @@ function FeedbackSection() {
               target="_blank"
               rel="noopener noreferrer"
               className="feedback-contact-card whatsapp"
-              aria-label="Hubungi WhatsApp Daymoment di 085111451135"
+              aria-label={copy.waAria}
             >
               <div className="feedback-contact-left">
                 <span className="feedback-contact-icon whatsapp" aria-hidden="true">
@@ -168,9 +196,9 @@ function FeedbackSection() {
                   </svg>
                 </span>
                 <div className="feedback-contact-info">
-                  <span className="feedback-contact-title">WhatsApp Daymoment</span>
+                  <span className="feedback-contact-title">{copy.waTitle}</span>
                   <strong className="feedback-contact-val">085111451135</strong>
-                  <span className="feedback-contact-desc">Chat langsung respon cepat via WhatsApp</span>
+                  <span className="feedback-contact-desc">{copy.waDesc}</span>
                 </div>
               </div>
               <span className="feedback-contact-arrow" aria-hidden="true">
@@ -182,11 +210,11 @@ function FeedbackSection() {
             </a>
 
             <a
-              href="https://mail.google.com/mail/?view=cm&fs=1&to=daymoment7%40gmail.com&su=Tanya%20%2F%20Order%20Undangan%20Digital%20Daymoment&body=Halo%20Tim%20Daymoment%2C%0A%0ASaya%20ingin%20bertanya%20atau%20memesan%20undangan%20digital%20Daymoment.%20Mohon%20informasinya%20ya.%20Terima%20kasih!"
+              href={gmailUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="feedback-contact-card email"
-              aria-label="Kirim Email ke daymoment7@gmail.com via Gmail"
+              aria-label={copy.emailAria}
             >
               <div className="feedback-contact-left">
                 <span className="feedback-contact-icon email" aria-hidden="true">
@@ -195,9 +223,9 @@ function FeedbackSection() {
                   </svg>
                 </span>
                 <div className="feedback-contact-info">
-                  <span className="feedback-contact-title">Email Resmi</span>
+                  <span className="feedback-contact-title">{copy.emailTitle}</span>
                   <strong className="feedback-contact-val">daymoment7@gmail.com</strong>
-                  <span className="feedback-contact-desc">Kirim masukan atau kerja sama bisnis</span>
+                  <span className="feedback-contact-desc">{copy.emailDesc}</span>
                 </div>
               </div>
               <span className="feedback-contact-arrow" aria-hidden="true">
@@ -215,23 +243,31 @@ function FeedbackSection() {
             {status === 'success' ? (
               <div className="feedback-success" role="status">
                 <div className="feedback-success-icon" aria-hidden="true">✓</div>
-                <h3>Terima Kasih, {submittedName || 'Kawan'}!</h3>
-                <p>
-                  Saran dan kritik Anda telah berhasil kami terima. Masukan Anda sangat berharga dalam membantu kami menyempurnakan Daymoment.
-                </p>
+                <h3>{copy.successTitlePrefix} {submittedName || copy.successDefaultName}!</h3>
+                <p>{copy.successDesc}</p>
                 <button
                   type="button"
                   className="button button-primary feedback-reset-btn"
                   onClick={() => setStatus('idle')}
                 >
-                  Kirim Saran Lain
+                  {copy.resetBtn}
                 </button>
               </div>
             ) : (
               <form className="feedback-form" onSubmit={handleSubmit}>
+                <input
+                  type="text"
+                  name={HONEYPOT_FIELD}
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={HONEYPOT_INPUT_STYLE}
+                />
                 <div className="feedback-form-header">
-                  <h3>Tulis Saran &amp; Kritik</h3>
-                  <p>Beri tahu kami masukan untuk pelayanan atau website Daymoment.</p>
+                  <h3>{copy.formHeading}</h3>
+                  <p>{copy.formSubtitle}</p>
                 </div>
 
                 {status === 'error' && errorMessage && (
@@ -243,7 +279,7 @@ function FeedbackSection() {
 
                 <div className="feedback-field">
                   <label htmlFor="feedback-name">
-                    Nama Anda <span className="required-star">*</span>
+                    {copy.nameLabel} <span className="required-star">*</span>
                   </label>
                   <input
                     id="feedback-name"
@@ -251,8 +287,9 @@ function FeedbackSection() {
                     type="text"
                     required
                     maxLength={120}
-                    placeholder="Contoh: Dandi Pratama"
+                    placeholder={copy.namePlaceholder}
                     value={name}
+                    onFocus={() => { ensureFormToken().catch(() => {}); }}
                     onChange={(e) => {
                       setName(e.target.value);
                       if (status === 'error') setStatus('idle');
@@ -264,7 +301,7 @@ function FeedbackSection() {
                 <div className="feedback-field">
                   <div className="feedback-field-label-row">
                     <label htmlFor="feedback-message">
-                      Saran atau Kritik <span className="required-star">*</span>
+                      {copy.messageLabel} <span className="required-star">*</span>
                     </label>
                     <small className="char-count">{message.length}/1000</small>
                   </div>
@@ -274,7 +311,7 @@ function FeedbackSection() {
                     required
                     rows={4}
                     maxLength={1000}
-                    placeholder="Tuliskan pengalaman Anda, kritik mengenai pelayanan/website, atau ide saran perbaikan..."
+                    placeholder={copy.messagePlaceholder}
                     value={message}
                     onChange={(e) => {
                       setMessage(e.target.value);
@@ -290,16 +327,16 @@ function FeedbackSection() {
                   disabled={status === 'loading'}
                 >
                   {status === 'loading' ? (
-                    'Mengirimkan Saran...'
+                    copy.submitLoading
                   ) : (
                     <>
-                      Kirim Saran <span>→</span>
+                      {copy.submitIdle} <span>→</span>
                     </>
                   )}
                 </button>
 
                 <p className="feedback-privacy-note">
-                  🔒 Masukan Anda aman dan digunakan khusus untuk evaluasi peningkatan mutu Daymoment.
+                  🔒 {copy.privacyNote}
                 </p>
               </form>
             )}

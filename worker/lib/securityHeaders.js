@@ -6,7 +6,7 @@ function isLocalHostname(hostname) {
   return LOCAL_HOSTNAMES.has(host) || host.endsWith('.local');
 }
 
-function isLocalDevRequest(request, url) {
+export function isLocalDevRequest(request, url = new URL(request.url)) {
   if (isLocalHostname(url.hostname)) return true;
 
   const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
@@ -24,6 +24,39 @@ function isLocalDevRequest(request, url) {
   }
 
   return false;
+}
+
+/**
+ * Reject direct requests to *.workers.dev in production so bots cannot bypass
+ * Cloudflare WAF / Bot Fight Mode / Rate Limiting rules configured on daymoment.id.
+ */
+export function blockDisallowedWorkerHost(request) {
+  const url = new URL(request.url);
+  if (isLocalDevRequest(request, url)) return null;
+
+  const hostHeader = String(request.headers.get('host') || url.hostname || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+
+  if (hostHeader.endsWith('.workers.dev') || url.hostname.toLowerCase().endsWith('.workers.dev')) {
+    if (url.pathname.startsWith('/api/')) {
+      return new Response(
+        JSON.stringify({ ok: false, message: 'Akses langsung melalui host workers.dev tidak diizinkan.' }),
+        {
+          status: 403,
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+        },
+      );
+    }
+    return new Response('Forbidden', {
+      status: 403,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  return null;
 }
 
 /**

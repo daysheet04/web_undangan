@@ -1,104 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Layout } from '../components/Layout.jsx';
 import { affiliateUrl } from '../lib/urls.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
 import './affiliate-landing.css';
 
-const GMAIL_COMPOSE_URL = 'https://mail.google.com/mail/?view=cm&fs=1&to=daymoment7%40gmail.com&su=Tanya%20%2F%20Order%20Undangan%20Digital%20Daymoment&body=Halo%20Tim%20Daymoment%2C%0A%0ASaya%20ingin%20bertanya%20atau%20memesan%20undangan%20digital%20Daymoment.%20Mohon%20informasinya%20ya.%20Terima%20kasih!';
-
-const HIGHLIGHTS = [
-  {
-    code: '01',
-    title: 'Gratis Bergabung',
-    copy: 'Tanpa biaya pendaftaran dan tanpa target bulanan. Mulai rekomendasikan kapan saja sesuai ritmemu.',
-  },
-  {
-    code: '02',
-    title: 'Pelacakan Transparan',
-    copy: 'Setiap klik, transaksi lunas, dan komisi dari link atau kode referral langsung terekam otomatis.',
-  },
-  {
-    code: '03',
-    title: 'Koleksi Undangan Premium',
-    copy: 'Desain undangan digital Daymoment yang elegan dan siap pakai membuat rekomendasi lebih mudah diterima.',
-  },
-];
-
-const BENEFITS = [
-  {
-    num: '01',
-    title: 'Link & Etalase Personal',
-    copy: 'Dapatkan link referral dan halaman etalase pribadi yang langsung membawa calon pengantin ke seluruh koleksi Daymoment.',
-    icon: (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-      </svg>
-    ),
-  },
-  {
-    num: '02',
-    title: 'Komisi Tercatat Rapi',
-    copy: 'Setiap pembelian valid yang berasal dari rekomendasimu otomatis masuk ke saldo komisi dengan rincian per pesanan.',
-    icon: (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="2" y="5" width="20" height="14" rx="2.5" />
-        <line x1="2" y1="10" x2="22" y2="10" />
-        <line x1="6" y1="15" x2="10" y2="15" />
-      </svg>
-    ),
-  },
-  {
-    num: '03',
-    title: 'Pantau & Cairkan Mudah',
-    copy: 'Pantau performa views, klik, pesanan lunas, hingga pengajuan pencairan dana langsung dari dashboard affiliate.',
-    icon: (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3 3v18h18" />
-        <path d="m7 14 4-4 3 3 5-6" />
-      </svg>
-    ),
-  },
-];
-
-const STEPS = [
-  {
-    num: '01',
-    title: 'Buat akun partner',
-    copy: 'Daftar gratis, lengkapi data singkat, dan verifikasi email agar akun affiliate segera aktif.',
-  },
-  {
-    num: '02',
-    title: 'Bagikan link personal',
-    copy: 'Sematkan link atau etalase referral di bio media sosial, konten review, atau langsung ke calon pengantin.',
-  },
-  {
-    num: '03',
-    title: 'Terima & cairkan komisi',
-    copy: 'Komisi otomatis dicatat setelah pembayaran pelanggan terverifikasi dan dapat ditarik ke rekeningmu.',
-  },
-];
-
-const AUDIENCES = [
-  {
-    tag: 'Vendor & WO',
-    title: 'Wedding Organizer & Vendor',
-    copy: 'Tambahkan nilai lebih untuk klien pengantinmu sambil membuka sumber komisi tambahan.',
-  },
-  {
-    tag: 'Kreator',
-    title: 'Content Creator & Influencer',
-    copy: 'Ubah inspirasi pernikahan di TikTok, Instagram, atau YouTube menjadi penghasilan berkelanjutan.',
-  },
-  {
-    tag: 'Industri Kreatif',
-    title: 'Fotografer, MUA & Dekorasi',
-    copy: 'Rekomendasikan undangan digital yang serasi dengan hasil foto prewedding dan konsep acara klien.',
-  },
-  {
-    tag: 'Terbuka',
-    title: 'Siapa Saja yang Suka Berbagi',
-    copy: 'Punya teman, kerabat, atau komunitas yang sedang menyiapkan acara? Cukup bagikan link personalmu.',
-  },
+const BENEFIT_ICONS = [
+  (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  ),
+  (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="5" width="20" height="14" rx="2.5" />
+      <line x1="2" y1="10" x2="22" y2="10" />
+      <line x1="6" y1="15" x2="10" y2="15" />
+    </svg>
+  ),
+  (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 3v18h18" />
+      <path d="m7 14 4-4 3 3 5-6" />
+    </svg>
+  ),
 ];
 
 function CornerFlourish({ className = '' }) {
@@ -124,6 +49,9 @@ function EditorialDivider() {
 }
 
 export default function AffiliateLandingPage() {
+  const { t } = useLanguage();
+  const a = t.affiliateLanding;
+  const footer = t.home.footer;
   const [loggedInAffiliate, setLoggedInAffiliate] = useState(null);
   const [activeStepIndex, setActiveStepIndex] = useState(null);
 
@@ -167,7 +95,7 @@ export default function AffiliateLandingPage() {
   const isLoggedIn = Boolean(loggedInAffiliate);
 
   return (
-    <Layout className="homepage affiliate-landing affx-page" title="Program Affiliate — Daymoment">
+    <Layout className="homepage affiliate-landing affx-page" title={a.pageTitle}>
       <div className="affx-wrapper">
         {/* SECTION 1: EDITORIAL HERO ON TACTILE IVORY PAPER */}
         <section className="affx-hero-band">
@@ -175,29 +103,27 @@ export default function AffiliateLandingPage() {
             <div className="affx-hero-copy">
               <div className="affx-eyebrow-pill">
                 <span className="affx-eyebrow-diamond" aria-hidden="true">✦</span>
-                <span>Program Partner Daymoment</span>
+                <span>{a.eyebrow}</span>
               </div>
               <h1>
-                Bagikan momen baik, dapatkan <em>penghasilan</em>.
+                {a.headlineLead}<em>{a.headlineEm}</em>.
               </h1>
-              <p className="affx-hero-lead">
-                Rekomendasikan undangan digital Daymoment kepada pasangan yang sedang mempersiapkan hari bahagia. Setiap referral dan komisi dicatat otomatis dengan transparan.
-              </p>
+              <p className="affx-hero-lead">{a.heroLead}</p>
 
               <div className="affx-hero-actions">
                 {isLoggedIn ? (
                   <a className="affx-btn affx-btn-primary" href={affiliateUrl('/dashboard')}>
-                    <span>Akses ke Dashboard</span>
+                    <span>{a.ctaDashboard}</span>
                     <span aria-hidden="true">→</span>
                   </a>
                 ) : (
                   <>
                     <a className="affx-btn affx-btn-primary" href={affiliateUrl('/register')}>
-                      <span>Daftar Affiliate</span>
+                      <span>{a.ctaRegister}</span>
                       <span aria-hidden="true">→</span>
                     </a>
                     <a className="affx-btn affx-btn-secondary" href={affiliateUrl('/login')}>
-                      <span>Login Affiliate</span>
+                      <span>{a.ctaLogin}</span>
                     </a>
                   </>
                 )}
@@ -205,7 +131,7 @@ export default function AffiliateLandingPage() {
 
               {isLoggedIn && loggedInAffiliate?.full_name && (
                 <p className="affx-session-note">
-                  Sesi aktif sebagai <strong>{loggedInAffiliate.full_name}</strong>
+                  {a.sessionActivePrefix} <strong>{loggedInAffiliate.full_name}</strong>
                 </p>
               )}
             </div>
@@ -218,8 +144,8 @@ export default function AffiliateLandingPage() {
                 <div className="affx-float-badge">
                   <span className="affx-float-icon is-gold">+1</span>
                   <div>
-                    <strong>Referral berhasil</strong>
-                    <small>Tercatat otomatis</small>
+                    <strong>{a.badgeTopTitle}</strong>
+                    <small>{a.badgeTopSub}</small>
                   </div>
                 </div>
               </div>
@@ -232,29 +158,29 @@ export default function AffiliateLandingPage() {
                   <CornerFlourish className="is-br" />
 
                   <div className="affx-pass-top">
-                    <span className="affx-pass-kicker">DAYMOMENT PARTNER</span>
+                    <span className="affx-pass-kicker">{a.passKicker}</span>
                     <span className="affx-pass-seal">DM</span>
                   </div>
 
                   <div className="affx-pass-center">
                     <span className="affx-pass-rule" />
                     <strong>
-                      Temukan cerita.
+                      {a.passLine1}
                       <br />
-                      Bagikan <em>bahagia</em>.
+                      {a.passLine2Lead}<em>{a.passLine2Em}</em>.
                     </strong>
-                    <p>Undangan digital elegan untuk setiap momen istimewa.</p>
+                    <p>{a.passSub}</p>
                   </div>
 
                   <div className="affx-pass-footer">
                     <div className="affx-pass-linkbox">
-                      <small>LINK REFERRAL PERSONAL</small>
-                      <b>daymoment.id/?ref=KODEMU</b>
+                      <small>{a.passLinkLabel}</small>
+                      <b>{a.passLinkExample}</b>
                     </div>
                     <div className="affx-pass-meta">
-                      <span>Pelacakan otomatis</span>
+                      <span>{a.passMeta1}</span>
                       <span>·</span>
-                      <span>Pencairan mudah</span>
+                      <span>{a.passMeta2}</span>
                     </div>
                   </div>
                 </div>
@@ -264,8 +190,8 @@ export default function AffiliateLandingPage() {
                 <div className="affx-float-badge">
                   <span className="affx-float-icon is-emerald">Rp</span>
                   <div>
-                    <strong>Komisi masuk</strong>
-                    <small>Transparan &amp; rapi</small>
+                    <strong>{a.badgeBottomTitle}</strong>
+                    <small>{a.badgeBottomSub}</small>
                   </div>
                 </div>
               </div>
@@ -274,10 +200,10 @@ export default function AffiliateLandingPage() {
         </section>
 
         {/* SECTION 2: ARCHITECTURAL HIGHLIGHTS STRIP */}
-        <section className="affx-highlights-band" aria-label="Ringkasan program">
+        <section className="affx-highlights-band" aria-label={a.highlightsAria}>
           <div className="affx-container">
             <div className="affx-highlights-grid">
-              {HIGHLIGHTS.map((item) => (
+              {a.highlights.map((item) => (
                 <article className="affx-highlight-item" key={item.code}>
                   <span className="affx-highlight-num">{item.code}</span>
                   <div>
@@ -294,16 +220,16 @@ export default function AffiliateLandingPage() {
         <section className="affx-benefits-band">
           <div className="affx-container">
             <header className="affx-section-head">
-              <span className="affx-section-eyebrow">Cara sederhana untuk bertumbuh bersama</span>
-              <h2>Satu rekomendasi bisa menjadi awal cerita baru.</h2>
+              <span className="affx-section-eyebrow">{a.benefitsEyebrow}</span>
+              <h2>{a.benefitsHeading}</h2>
               <EditorialDivider />
             </header>
 
             <div className="affx-benefits-grid">
-              {BENEFITS.map((item) => (
+              {a.benefits.map((item, idx) => (
                 <article className="affx-benefit-card" key={item.num}>
                   <div className="affx-benefit-top">
-                    <span className="affx-benefit-icon">{item.icon}</span>
+                    <span className="affx-benefit-icon">{BENEFIT_ICONS[idx]}</span>
                     <span className="affx-benefit-num">{item.num}</span>
                   </div>
                   <h3>{item.title}</h3>
@@ -324,13 +250,13 @@ export default function AffiliateLandingPage() {
               <CornerFlourish className="is-br" />
 
               <header className="affx-section-head is-light">
-                <span className="affx-section-eyebrow">Cara kerja</span>
-                <h2>Daftar, bagikan, lalu pantau hasilnya.</h2>
-                <p>Tiga langkah singkat untuk mulai menghasilkan komisi bersama Daymoment.</p>
+                <span className="affx-section-eyebrow">{a.stepsEyebrow}</span>
+                <h2>{a.stepsHeading}</h2>
+                <p>{a.stepsSub}</p>
               </header>
 
               <ol className="affx-steps-grid">
-                {STEPS.map((step, index) => {
+                {a.steps.map((step, index) => {
                   const isFloated = activeStepIndex === index;
                   return (
                     <li
@@ -349,7 +275,7 @@ export default function AffiliateLandingPage() {
                     >
                       <div className="affx-step-head">
                         <span className="affx-step-num">{step.num}</span>
-                        {index < STEPS.length - 1 && <span className="affx-step-arrow" aria-hidden="true">→</span>}
+                        {index < a.steps.length - 1 && <span className="affx-step-arrow" aria-hidden="true">→</span>}
                       </div>
                       <h3>{step.title}</h3>
                       <p>{step.copy}</p>
@@ -365,14 +291,14 @@ export default function AffiliateLandingPage() {
         <section className="affx-audience-band">
           <div className="affx-container">
             <header className="affx-section-head">
-              <span className="affx-section-eyebrow">Terbuka untuk berbagai kalangan</span>
-              <h2>Cocok untuk kamu yang dekat dengan dunia acara &amp; konten.</h2>
+              <span className="affx-section-eyebrow">{a.audienceEyebrow}</span>
+              <h2>{a.audienceHeading}</h2>
               <EditorialDivider />
             </header>
 
             <div className="affx-audience-grid">
-              {AUDIENCES.map((item) => (
-                <article className="affx-audience-card" key={item.title}>
+              {a.audiences.map((item) => (
+                <article className="affx-audience-card" key={item.tag}>
                   <span className="affx-audience-tag">{item.tag}</span>
                   <h3>{item.title}</h3>
                   <p>{item.copy}</p>
@@ -392,29 +318,29 @@ export default function AffiliateLandingPage() {
                 <CornerFlourish className="is-bl" />
                 <CornerFlourish className="is-br" />
 
-                <span className="affx-cta-eyebrow">✦ Siap menjadi partner? ✦</span>
-                <h2>Mulai bersama Daymoment hari ini.</h2>
-                <p>Buat akun affiliate gratis dan siapkan link referral personalmu dalam hitungan menit.</p>
+                <span className="affx-cta-eyebrow">{a.ctaEyebrow}</span>
+                <h2>{a.ctaHeading}</h2>
+                <p>{a.ctaDesc}</p>
 
                 <div className="affx-cta-actions">
                   {isLoggedIn ? (
                     <>
                       <a className="affx-btn affx-btn-gold" href={affiliateUrl('/dashboard')}>
-                        <span>Akses ke Dashboard</span>
+                        <span>{a.ctaDashboard}</span>
                         <span aria-hidden="true">→</span>
                       </a>
                       {loggedInAffiliate?.full_name && (
-                        <p className="affx-cta-note">Masuk sebagai <strong>{loggedInAffiliate.full_name}</strong></p>
+                        <p className="affx-cta-note">{a.ctaLoggedAs} <strong>{loggedInAffiliate.full_name}</strong></p>
                       )}
                     </>
                   ) : (
                     <>
                       <a className="affx-btn affx-btn-gold" href={affiliateUrl('/register')}>
-                        <span>Daftar sekarang</span>
+                        <span>{a.ctaRegisterNow}</span>
                         <span aria-hidden="true">→</span>
                       </a>
                       <p className="affx-cta-note">
-                        Sudah punya akun? <a href={affiliateUrl('/login')}>Login Affiliate →</a>
+                        {a.ctaHaveAccount} <a href={affiliateUrl('/login')}>{a.ctaLoginLink}</a>
                       </p>
                     </>
                   )}
@@ -427,10 +353,10 @@ export default function AffiliateLandingPage() {
 
       {/* SECTION 7: EXACT HOME FOOTER (ICON + TEXT SOCIALS) */}
       <footer className="site-footer" role="contentinfo">
-        <a className="brand brand-light brand-wordmark-footer" href="/" aria-label="Daymoment, kembali ke beranda">
+        <a className="brand brand-light brand-wordmark-footer" href="/" aria-label={t.nav.brandAria}>
           <img className="brand-logo brand-logo-wordmark" src="/assets/images/brand/daymoment-logo-white.webp" alt="Daymoment" width="136" height="48" decoding="async" />
         </a>
-        <div className="footer-socials" aria-label="Media sosial Daymoment">
+        <div className="footer-socials" aria-label={footer.socialsAria}>
           <a className="footer-social-link" href="https://www.instagram.com/daymoment_id" target="_blank" rel="noopener noreferrer" aria-label="Instagram Daymoment">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
@@ -451,14 +377,14 @@ export default function AffiliateLandingPage() {
             </svg>
             <span>WhatsApp</span>
           </a>
-          <a className="footer-social-link" href={GMAIL_COMPOSE_URL} target="_blank" rel="noopener noreferrer" aria-label="Email Daymoment via Gmail">
+          <a className="footer-social-link" href={footer.gmailUrl} target="_blank" rel="noopener noreferrer" aria-label="Email Daymoment via Gmail">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
               <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
             </svg>
             <span>Email</span>
           </a>
         </div>
-        <small>© {new Date().getFullYear()} Daymoment. Semua hak dilindungi.</small>
+        <small>© {new Date().getFullYear()} {footer.copyright}</small>
       </footer>
     </Layout>
   );

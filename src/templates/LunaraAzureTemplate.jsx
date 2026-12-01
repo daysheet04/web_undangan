@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { mediaUrl } from '../lib/api.js';
+import { HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
 import TemplateFooter from '../components/TemplateFooter.jsx';
 import demoImages from './lunara-demo-images.json';
 
@@ -46,7 +47,7 @@ function LunaraPhoto({ src, ...props }) {
   />;
 }
 
-export default function LunaraAzureTemplate({ invitation: i, media, giftAccounts, greetings, guestName, guestSalutation, preview }) {
+export default function LunaraAzureTemplate({ invitation: i, media, giftAccounts, greetings, guestName, guestSalutation, preview, formToken }) {
   const bride = i.bride_nickname || 'Nisa';
   const groom = i.groom_nickname || 'Andi';
   const limit = Math.max(1, Number(i.gallery_limit) || 5);
@@ -282,7 +283,7 @@ export default function LunaraAzureTemplate({ invitation: i, media, giftAccounts
         </section>
 
         {i.has_gift && <GiftSection accounts={giftAccounts} />}
-        {i.has_wishes && <RsvpSection invitation={i} guestName={guestName} greetings={greetings} preview={preview} />}
+        {i.has_wishes && <RsvpSection invitation={i} guestName={guestName} greetings={greetings} preview={preview} formToken={formToken} />}
 
         <section className="lunara-section lunara-closing" data-lunara-scene data-lunara-bg="lunara-closing-editorial-finale-v1">
           <SceneTransition />
@@ -507,7 +508,7 @@ function GiftSection({ accounts }) {
   </section>;
 }
 
-function RsvpSection({ invitation: i, guestName, greetings, preview }) {
+function RsvpSection({ invitation: i, guestName, greetings, preview, formToken }) {
   return <section className="lunara-section lunara-rsvp" id="rsvp" data-lunara-scene data-lunara-bg="lunara-rsvp-editorial-response-v1">
     <SceneTransition />
     <MotionGarden className="section-garden garden-rsvp" choreo="embrace" />
@@ -516,6 +517,8 @@ function RsvpSection({ invitation: i, guestName, greetings, preview }) {
       {preview && <p className="preview-form-badge">Mode preview — form tidak mengirim data</p>}
       <form className="greeting-form lunara-form" {...(preview ? { 'data-preview-form': '' } : { 'data-greeting-form': '' })}>
         <input type="hidden" name="slug" value={i.slug || ''} />
+        <input type="hidden" name="_ft" value={formToken || ''} />
+        <input type="text" name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" aria-hidden="true" style={HONEYPOT_INPUT_STYLE} defaultValue="" />
         <div className="lunara-form-split">
           <label><span>Nama</span><input name="guest_name" maxLength="120" required defaultValue={guestName !== 'Bapak/Ibu/Saudara/i' ? guestName : ''} placeholder="Nama Anda" /></label>
           <FormPicker label="Kehadiran" name="attendance_status" defaultValue="" placeholder="Pilih kehadiran" options={[['attending','Hadir'],['not_attending','Tidak Hadir'],['unsure','Masih Ragu']]} />

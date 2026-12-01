@@ -1,23 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { useBodyClass, useDocumentTitle, useHeadLinks } from '../lib/hooks.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
+import FloatingLanguageSwitcher from './FloatingLanguageSwitcher.jsx';
 
 export function Layout({ children, title, className = '', navigation = null }) {
   useBodyClass(className);
   useDocumentTitle(title);
+  const { lang, setLang, t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeNav, setActiveNav] = useState('beranda');
   const [isScrolled, setIsScrolled] = useState(false);
   const bodyClasses = String(className || '').split(/\s+/).filter(Boolean);
   const scopedNavigation = Boolean(navigation?.scoped);
   const homeHref = navigation?.homeHref || '/';
+  const homeLabel = navigation?.homeLabel || t.nav.homeLabel;
+  const brandAria = navigation?.brandAria || t.nav.brandAria;
+  const openMenuAria = navigation?.openMenuAria || t.nav.openMenuAria;
+  const closeMenuAria = navigation?.closeMenuAria || t.nav.closeMenuAria;
   const templateTargetId = navigation?.templateTargetId || 'templates';
   const templateHref = navigation?.templateHref || `/#${templateTargetId}`;
-  const templateLabel = navigation?.templateLabel || 'Template';
+  const templateLabel = navigation?.templateLabel || t.nav.templateLabel;
   const stepsTargetId = navigation?.stepsTargetId || 'cara-kerja';
   const stepsHref = navigation?.stepsHref || `/#${stepsTargetId}`;
-  const stepsLabel = navigation?.stepsLabel || 'Langkah Pemesanan';
+  const stepsLabel = navigation?.stepsLabel || t.nav.stepsLabel;
+  const affiliateLabel = navigation?.affiliateLabel || t.nav.affiliateLabel;
+  const mobileAffiliateLabel = navigation?.mobileAffiliateLabel || t.nav.mobileAffiliateLabel;
   const showSecondaryNavigation = navigation?.showSecondary !== false;
   const showAffiliateNavigation = navigation?.showAffiliate !== false;
+  const showLanguageSwitcher = !bodyClasses.includes('admin-page');
   const stylesReady = useHeadLinks([
     '/assets/css/app.css?v=20261113-nav',
     ...(bodyClasses.some((name) => ['homepage', 'order-page', 'preview-page'].includes(name)) ? ['/assets/css/homepage.css', '/assets/css/homepage-overrides.css?v=20261127-modal-fit-v3'] : []),
@@ -287,7 +297,7 @@ export function Layout({ children, title, className = '', navigation = null }) {
   return <>
     <header className="site-header-wrapper">
       <div className={`site-header-pill ${isScrolled ? 'is-scrolled' : ''} ${menuOpen ? 'menu-expanded' : ''}`}>
-        <a className="brand" href={homeHref} aria-label="Daymoment, kembali ke beranda" onClick={(e) => handleNavClick(e, 'beranda')}>
+        <a className="brand" href={homeHref} aria-label={brandAria} onClick={(e) => handleNavClick(e, 'beranda')}>
           <img className="brand-logo brand-logo-wordmark" src="/assets/images/brand/daymoment-logo.webp" alt="Daymoment" width="112" height="40" loading="eager" decoding="async" />
         </a>
 
@@ -298,7 +308,7 @@ export function Layout({ children, title, className = '', navigation = null }) {
             className={`desktop-nav-link ${activeNav === 'beranda' ? 'is-active' : ''}`}
             onClick={(e) => handleNavClick(e, 'beranda')}
           >
-            Beranda
+            {homeLabel}
           </a>
           {showSecondaryNavigation && <>
           <a
@@ -317,7 +327,7 @@ export function Layout({ children, title, className = '', navigation = null }) {
           </a>
           </>}
           {showAffiliateNavigation && <a className="affiliate-nav-btn" href="/affiliate">
-            <span>Affiliate</span>
+            <span>{affiliateLabel}</span>
             <span className="nav-arrow">↗</span>
           </a>}
         </nav>
@@ -327,7 +337,7 @@ export function Layout({ children, title, className = '', navigation = null }) {
           type="button"
           className={`hamburger-button ${menuOpen ? 'is-active' : ''}`}
           onClick={() => setMenuOpen((prev) => !prev)}
-          aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+          aria-label={menuOpen ? closeMenuAria : openMenuAria}
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-card"
         >
@@ -349,7 +359,7 @@ export function Layout({ children, title, className = '', navigation = null }) {
             className={`mobile-nav-link-item ${activeNav === 'beranda' ? 'is-active' : ''}`}
             onClick={(e) => handleNavClick(e, 'beranda')}
           >
-            Beranda
+            {homeLabel}
           </a>
           {showSecondaryNavigation && <>
           <a
@@ -372,7 +382,7 @@ export function Layout({ children, title, className = '', navigation = null }) {
             className="mobile-nav-cta-item"
             onClick={() => setMenuOpen(false)}
           >
-            <span>Program Affiliate</span>
+            <span>{mobileAffiliateLabel}</span>
             <span className="cta-arrow">↗</span>
           </a>}
         </nav>
@@ -387,27 +397,30 @@ export function Layout({ children, title, className = '', navigation = null }) {
     />
 
     <main>{children}</main>
+    {showLanguageSwitcher && <FloatingLanguageSwitcher lang={lang} onChange={setLang} />}
     <div className="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true" />
   </>;
 }
 
 export function Loading({ showLabel = false, fullscreen = false }) {
+  const { t } = useLanguage();
   const [animDelay] = useState(() => (typeof performance !== 'undefined' ? -Math.round(performance.now() % 1450) : 0));
   return (
-    <div className={fullscreen ? 'app-loading app-loading-fullscreen' : 'app-loading'} role="status" aria-live="polite" aria-label="Sedang memuat">
+    <div className={fullscreen ? 'app-loading app-loading-fullscreen' : 'app-loading'} role="status" aria-live="polite" aria-label={t.common.loadingAria}>
       <img className="app-loading-logo" src="/assets/images/brand/daymoment-logo.webp" alt="" width="900" height="323" aria-hidden="true" style={{ animationDelay: `${animDelay}ms` }} />
-      {showLabel && <p>Memuat Daymoment…</p>}
+      {showLabel && <p>{t.common.loadingLabel}</p>}
     </div>
   );
 }
 
 export function ErrorState({ error, homeHref = '/' }) {
+  const { t } = useLanguage();
   return (
     <div className="app-error">
       <div>
-        <h1>Maaf, terjadi kesalahan.</h1>
-        <p>{error?.message || 'Data tidak dapat dimuat.'}</p>
-        <a href={homeHref}>Kembali ke beranda</a>
+        <h1>{t.common.errorHeading}</h1>
+        <p>{error?.message || t.common.errorFallback}</p>
+        <a href={homeHref}>{t.common.backHome}</a>
       </div>
     </div>
   );

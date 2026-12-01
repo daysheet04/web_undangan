@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { money } from '../lib/api.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
 import { templatePhoneCoverUrl } from './TemplateCover.jsx';
 
 export default function TemplateSwitcherDropdown({
   templates,
   currentTemplate,
   onSelect,
-  label = 'Ganti tema undangan',
-  placeholder = 'Cari nama tema atau kategori...',
+  label,
+  placeholder,
   className = '',
 }) {
+  const { t } = useLanguage();
+  const resolvedLabel = label || t.common.switcherLabel;
+  const resolvedPlaceholder = placeholder || t.common.switcherPlaceholder;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapRef = useRef(null);
@@ -77,7 +81,7 @@ export default function TemplateSwitcherDropdown({
       className={`order-template-switcher${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
       ref={wrapRef}
     >
-      <span className="order-template-switcher-label">{label}</span>
+      <span className="order-template-switcher-label">{resolvedLabel}</span>
       <button
         type="button"
         className="order-template-trigger"
@@ -116,7 +120,7 @@ export default function TemplateSwitcherDropdown({
         </svg>
       </button>
 
-      <div className="order-template-menu" role="dialog" aria-label="Pilih tema undangan">
+      <div className="order-template-menu" role="dialog" aria-label={t.common.switcherDialogAria}>
         <div className="order-template-search-wrap">
           <svg
             className="order-template-search-icon"
@@ -145,15 +149,15 @@ export default function TemplateSwitcherDropdown({
                 handleChoose(filteredTemplates[0]);
               }
             }}
-            placeholder={placeholder}
-            aria-label={placeholder}
+            placeholder={resolvedPlaceholder}
+            aria-label={resolvedPlaceholder}
             autoComplete="off"
           />
           {query && (
             <button
               type="button"
               className="order-template-search-clear"
-              aria-label="Hapus pencarian"
+              aria-label={t.common.switcherClearAria}
               onClick={() => {
                 setQuery('');
                 searchInputRef.current?.focus({ preventScroll: true });
@@ -164,7 +168,7 @@ export default function TemplateSwitcherDropdown({
           )}
         </div>
 
-        <div className="order-template-list" role="listbox" aria-label="Daftar tema undangan">
+        <div className="order-template-list" role="listbox" aria-label={t.common.switcherListAria}>
           {filteredTemplates.length ? (
             filteredTemplates.map((item) => {
               const isActive = item.code === currentTemplate.code;
@@ -190,7 +194,7 @@ export default function TemplateSwitcherDropdown({
                     <strong>{item.name}</strong>
                     <small>
                       {item.category}
-                      {item.starting_price ? ` · Mulai ${money(item.starting_price)}` : ''}
+                      {item.starting_price ? ` · ${t.common.switcherFromPrefix} ${money(item.starting_price)}` : ''}
                     </small>
                   </span>
                   {isActive && <span className="order-template-check" aria-hidden="true">✓</span>}
@@ -199,7 +203,7 @@ export default function TemplateSwitcherDropdown({
             })
           ) : (
             <div className="order-template-empty">
-              Tema “{query.trim()}” tidak ditemukan.
+              {t.common.switcherEmpty(query.trim())}
             </div>
           )}
         </div>

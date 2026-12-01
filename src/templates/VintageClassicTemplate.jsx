@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mediaUrl } from '../lib/api.js';
+import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
 import { buildVintageCssVars, extractVintageColorsFromPayload } from '../lib/vintageThemeColors.js';
 import { parseVintageStory } from '../lib/vintageStory.js';
 import TemplateFooter from '../components/TemplateFooter.jsx';
@@ -202,12 +203,13 @@ const VcCountdownLedger = React.memo(function VcCountdownLedger({ eventDate, eve
   );
 });
 
-const VcRsvpForm = React.memo(function VcRsvpForm({ slug, initialGuestName, preview }) {
+const VcRsvpForm = React.memo(function VcRsvpForm({ slug, initialGuestName, preview, formToken, onFormTokenChange }) {
   const [guestNameInput, setGuestNameInput] = useState(
     initialGuestName && initialGuestName !== 'Bapak/Ibu/Saudara/i' ? initialGuestName : '',
   );
   const [attendanceStatus, setAttendanceStatus] = useState('');
   const [messageInput, setMessageInput] = useState('');
+  const [honeypot, setHoneypot] = useState('');
   const [submittingRsvp, setSubmittingRsvp] = useState(false);
   const [rsvpFeedback, setRsvpFeedback] = useState({ text: '', isError: false });
 
@@ -226,21 +228,34 @@ const VcRsvpForm = React.memo(function VcRsvpForm({ slug, initialGuestName, prev
     setSubmittingRsvp(true);
     setRsvpFeedback({ text: '', isError: false });
     try {
-      const response = await fetch('/api/greetings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
+      let activeToken = String(formToken || '').trim();
+      if (!activeToken && slug) {
+        activeToken = await fetchFormToken('greeting', slug);
+        onFormTokenChange?.(activeToken);
+      }
+      const payload = buildGuardedPayload(
+        {
           slug,
           guest_name: cleanGuest,
           attendance_status: attendanceStatus,
           message: cleanMsg,
-        }),
+        },
+        { formToken: activeToken, honeypotValue: honeypot },
+      );
+      const response = await fetch('/api/greetings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
       });
       const result = await response.json();
+      if (result?.next_form_token) {
+        onFormTokenChange?.(result.next_form_token);
+      }
       if (!response.ok || !result.ok) {
         throw new Error(result.message || 'Ucapan gagal dikirim.');
       }
       setMessageInput('');
+      setHoneypot('');
       setRsvpFeedback({
         text: result.message || 'Terima kasih, ucapan & konfirmasi Anda telah tersimpan.',
         isError: false,
@@ -259,6 +274,16 @@ const VcRsvpForm = React.memo(function VcRsvpForm({ slug, initialGuestName, prev
     <>
       {preview && <p className="preview-form-badge">Mode preview — form tidak mengirim data</p>}
       <form className="vc-rsvp-form" onSubmit={handleRsvpSubmit}>
+        <input
+          type="text"
+          name={HONEYPOT_FIELD}
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          style={HONEYPOT_INPUT_STYLE}
+        />
         <label className="vc-underlined-field">
           <span className="vc-field-label">Nama Tamu</span>
           <input
@@ -339,6 +364,8 @@ export default function VintageClassicTemplate({
   guestName = 'Bapak/Ibu/Saudara/i',
   guestSalutation = 'Kepada Yth.',
   preview = false,
+  formToken = '',
+  onFormTokenChange,
 }) {
   const [live, setLive] = useState(initialInvitation);
   useEffect(() => {
@@ -1330,7 +1357,7 @@ export default function VintageClassicTemplate({
                   <span className="vc-section-eyebrow">Konfirmasi Kehadiran</span>
                   <h2 className="vc-section-title">RSVP &amp; Doa Restu</h2>
                 </div>
-                <VcRsvpForm slug={live.slug} initialGuestName={guestName} preview={preview} />
+                <VcRsvpForm slug={live.slug} initialGuestName={guestName} preview={preview} formToken={formToken} onFormTokenChange={onFormTokenChange} />
               </div>
 
               <div className="vc-guestbook-ledger vc-reveal vc-anim-card" style={{ '--vc-delay': '120ms' }}>

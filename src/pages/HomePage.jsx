@@ -2,25 +2,18 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout, Loading, ErrorState } from '../components/Layout.jsx';
 import { money } from '../lib/api.js';
 import { useRemote } from '../lib/hooks.js';
+import { useLanguage } from '../lib/LanguageContext.jsx';
 import TemplateCover from '../components/TemplateCover.jsx';
 import HeroPhoneSlideshow from '../components/HeroPhoneSlideshow.jsx';
 import FeedbackSection from '../components/FeedbackSection.jsx';
 import FloatingWhatsAppWidget from '../components/FloatingWhatsAppWidget.jsx';
 import { templatePreviewPath, templateSlug } from '../lib/templateSlug.js';
+import { translateTemplateDescription } from '../lib/siteTranslations.js';
 import './home-animations.css';
 
-const GMAIL_COMPOSE_URL = 'https://mail.google.com/mail/?view=cm&fs=1&to=daymoment7%40gmail.com&su=Tanya%20%2F%20Order%20Undangan%20Digital%20Daymoment&body=Halo%20Tim%20Daymoment%2C%0A%0ASaya%20ingin%20bertanya%20atau%20memesan%20undangan%20digital%20Daymoment.%20Mohon%20informasinya%20ya.%20Terima%20kasih!';
-
-const STEPS_HEADING_TEXT = 'Pesan Undanganmu Dalam 3 Langkah';
-
-const steps = [
-  ['01', 'Pilih Template', 'Temukan template yang paling mewakili karakter dan momen hari bahagiamu.'],
-  ['02', 'Lengkapi Undanganmu', 'Isi detail pengantin, jadwal acara, galeri cerita, hingga daftar tamu dan amplop digital sesuai momen spesialmu.'],
-  ['03', 'Saatnya Berbagi', 'Bagikan undangan pernikahanmu kepada orang tersayang dan ajak mereka hadir dimomen yang paling berarti bagimu'],
-];
-
-const TemplateCard = memo(function TemplateCard({ template, eager, hidden, orderIndex = 0 }) {
+const TemplateCard = memo(function TemplateCard({ template, eager, hidden, orderIndex = 0, lang, catalogCopy }) {
   const slug = templateSlug(template);
+  const description = translateTemplateDescription(template, lang);
   return (
     <article
       className="template-card"
@@ -35,14 +28,18 @@ const TemplateCard = memo(function TemplateCard({ template, eager, hidden, order
       <div className="template-card-body">
         <div className="template-meta">
           <span>{template.category}</span>
-          <span>{template.package_count} paket</span>
+          <span>{template.package_count} {catalogCopy.packagesSuffix}</span>
         </div>
         <h3>{template.name}</h3>
-        <p>{template.description}</p>
-        {template.starting_price && <p className="template-starting-price">Mulai {money(template.starting_price)}</p>}
+        <p>{description}</p>
+        {template.starting_price && (
+          <p className="template-starting-price">
+            {catalogCopy.startingPrefix} {money(template.starting_price)}
+          </p>
+        )}
         <div className="card-actions">
-          <a className="button button-secondary" href={templatePreviewPath(template)}>Lihat Preview</a>
-          <a className="button button-primary" href={`/order?template=${encodeURIComponent(slug)}`}>Pilih Template</a>
+          <a className="button button-secondary" href={templatePreviewPath(template)}>{catalogCopy.previewCta}</a>
+          <a className="button button-primary" href={`/order?template=${encodeURIComponent(slug)}`}>{catalogCopy.chooseCta}</a>
         </div>
       </div>
     </article>
@@ -57,7 +54,7 @@ function normalizeCategoryFilter(value) {
   return { key: label.toLowerCase(), label };
 }
 
-const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates, loading, error }) {
+const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates, loading, error, lang, copy }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [headingEl, setHeadingEl] = useState(null);
   const [gridEl, setGridEl] = useState(null);
@@ -177,16 +174,16 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
       id="templates"
     >
       <div ref={setHeadingEl} className="section-heading">
-        <span className="eyebrow">Koleksi pilihan Daymoment</span>
-        <h2>Ingin desain simpel, romantis, atau mewah?</h2>
-        <p>Temukan desain undangan yang cocok dengan kalian</p>
+        <span className="eyebrow">{copy.eyebrow}</span>
+        <h2>{copy.heading}</h2>
+        <p>{copy.subtitle}</p>
       </div>
       {!loading && !error && templates.length > 0 && (
         <div className="template-category-filter-wrap">
           <div
             className="template-category-filter"
             role="tablist"
-            aria-label="Filter kategori template"
+            aria-label={copy.filterAria}
           >
             <button
               type="button"
@@ -196,7 +193,7 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
               className={`template-category-pill${selectedCategory === 'all' ? ' is-active' : ''}`}
               onClick={() => handleSelectCategory('all')}
             >
-              <span>All</span>
+              <span>{copy.allLabel}</span>
               <small>{templates.length}</small>
             </button>
             {categories.map((cat) => (
@@ -221,17 +218,17 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
           {!templates.length && (
             <div className="template-empty">
               <span>01</span>
-              <h3>Template pertama sedang disiapkan</h3>
-              <p>Koleksi baru akan hadir di area ini.</p>
+              <h3>{copy.emptyTitle}</h3>
+              <p>{copy.emptyDesc}</p>
             </div>
           )}
           {templates.length > 0 && visibleCount === 0 && (
             <div className="template-empty">
               <span>00</span>
-              <h3>Belum ada template pada kategori ini</h3>
-              <p>Pilih kategori lain atau tampilkan semua desain undangan.</p>
+              <h3>{copy.emptyCategoryTitle}</h3>
+              <p>{copy.emptyCategoryDesc}</p>
               <button type="button" className="button button-secondary" onClick={() => handleSelectCategory('all')}>
-                Tampilkan semua
+                {copy.showAllCta}
               </button>
             </div>
           )}
@@ -246,6 +243,8 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
                 eager={index < 6}
                 hidden={isHidden}
                 orderIndex={orderIndex}
+                lang={lang}
+                catalogCopy={copy}
               />
             );
           })}
@@ -255,12 +254,13 @@ const TemplateCatalogSection = memo(function TemplateCatalogSection({ templates,
   );
 });
 
-const StepsSection = memo(function StepsSection() {
+const StepsSection = memo(function StepsSection({ copy }) {
   const [activeStep, setActiveStep] = useState(null);
   const [sectionEl, setSectionEl] = useState(null);
   const [started, setStarted] = useState(false);
   const [done, setDone] = useState(false);
   const typedTextRef = useRef(null);
+  const headingText = copy.heading;
 
   useEffect(() => {
     if (!sectionEl) return undefined;
@@ -268,7 +268,7 @@ const StepsSection = memo(function StepsSection() {
     if (reduced || typeof IntersectionObserver === 'undefined') {
       setStarted(true);
       setDone(true);
-      if (typedTextRef.current) typedTextRef.current.textContent = STEPS_HEADING_TEXT;
+      if (typedTextRef.current) typedTextRef.current.textContent = headingText;
       return undefined;
     }
     const io = new IntersectionObserver(
@@ -284,12 +284,19 @@ const StepsSection = memo(function StepsSection() {
     return () => io.disconnect();
   }, [sectionEl]);
 
+  // Keep typed heading synced if language toggles after typing already finished
+  useEffect(() => {
+    if (done && typedTextRef.current) {
+      typedTextRef.current.textContent = headingText;
+    }
+  }, [done, headingText]);
+
   // Zero-re-render rAF typewriter typing directly into a single DOM text node
   useEffect(() => {
     if (!started || done) return undefined;
     const node = typedTextRef.current;
     if (!node) return undefined;
-    const len = STEPS_HEADING_TEXT.length;
+    const len = headingText.length;
     const msPerChar = 34;
     let rafId = 0;
     let startTime = 0;
@@ -300,7 +307,7 @@ const StepsSection = memo(function StepsSection() {
       const count = Math.min(len, Math.floor((now - startTime) / msPerChar));
       if (count !== lastCount) {
         lastCount = count;
-        node.textContent = STEPS_HEADING_TEXT.slice(0, count);
+        node.textContent = headingText.slice(0, count);
       }
       if (count < len) {
         rafId = window.requestAnimationFrame(tick);
@@ -311,7 +318,7 @@ const StepsSection = memo(function StepsSection() {
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [started, done]);
+  }, [started, done, headingText]);
 
   return (
     <section
@@ -320,10 +327,10 @@ const StepsSection = memo(function StepsSection() {
       id="cara-kerja"
     >
       <div className="section-heading">
-        <span className="eyebrow">Langkah Pemesanan</span>
-        <h2 aria-label={STEPS_HEADING_TEXT}>
+        <span className="eyebrow">{copy.eyebrow}</span>
+        <h2 aria-label={headingText}>
           <span className="steps-type-wrap">
-            <span className="steps-type-ghost" aria-hidden="true">{STEPS_HEADING_TEXT}</span>
+            <span className="steps-type-ghost" aria-hidden="true">{headingText}</span>
             <span className="steps-type-live" aria-hidden="true">
               <span ref={typedTextRef} />
               <span className={`steps-type-caret${done ? ' is-done' : ''}`} />
@@ -332,7 +339,7 @@ const StepsSection = memo(function StepsSection() {
         </h2>
       </div>
       <div className="steps-grid">
-        {steps.map((step, idx) => {
+        {copy.items.map((step, idx) => {
           const isActive = activeStep === step[0];
           return (
             <article
@@ -364,13 +371,15 @@ const StepsSection = memo(function StepsSection() {
 export default function HomePage() {
   const { data, loading, error } = useRemote('/api/templates');
   const templates = data?.templates || [];
+  const { lang, t } = useLanguage();
+  const h = t.home;
   const [heroEl, setHeroEl] = useState(null);
   const [heroOffscreen, setHeroOffscreen] = useState(false);
   const [glintDone, setGlintDone] = useState(false);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setGlintDone(true), 1950);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setGlintDone(true), 1950);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -424,22 +433,22 @@ export default function HomePage() {
     }
   };
 
-  return <Layout className="homepage" title="Daymoment — Undangan Pernikahan Digital Elegan & Personal">
+  return <Layout className="homepage" title={h.pageTitle}>
     <section
       ref={setHeroEl}
       className={`hero anim-hero-enter${heroOffscreen ? ' is-hero-offscreen' : ''}${glintDone ? ' is-glint-done' : ''}`}
     >
       <div className="hero-copy">
-        <span className="eyebrow">Undangan Untuk Momen Yang Indah</span>
-        <h1>Bagikan Setiap Momen, Dengan Undangan <em>Yang Berkesan</em></h1>
-        <p>Temukan Desain Favorit, Edit Sesuai Kebutuhan dan Bagikan Undangan Dengan Satu Tautan</p>
+        <span className="eyebrow">{h.hero.eyebrow}</span>
+        <h1>{h.hero.headlineLead}<em>{h.hero.headlineEm}</em></h1>
+        <p>{h.hero.subtitle}</p>
         <div className="hero-actions" >
-          <a className="button button-primary" href="#templates" onClick={(e) => scrollToSection(e, 'templates')}>Pilih Template</a>
-          <a className="text-link" href="#cara-kerja" onClick={(e) => scrollToSection(e, 'cara-kerja')}>Langkah Pemesanan <span>→</span></a>
+          <a className="button button-primary" href="#templates" onClick={(e) => scrollToSection(e, 'templates')}>{h.hero.primaryCta}</a>
+          <a className="text-link" href="#cara-kerja" onClick={(e) => scrollToSection(e, 'cara-kerja')}>{h.hero.secondaryCta} <span>→</span></a>
         </div>
       </div>
 
-      <div className="hero-visual" aria-label="Preview undangan digital Daymoment">
+      <div className="hero-visual" aria-label={h.hero.visualAria}>
         <span className="hero-petal petal-one" />
         <span className="hero-petal petal-two" />
         <span className="hero-petal petal-three" />
@@ -472,25 +481,29 @@ export default function HomePage() {
         <div className="phone-mockup hero-phone">
           <div className="phone-speaker" />
           <div className="hero-phone-screen">
-            <HeroPhoneSlideshow templates={templates} />
+            <HeroPhoneSlideshow
+              templates={templates}
+              viewLabel={h.hero.phoneViewCta}
+              categoryFallback={h.hero.phoneCategoryFallback}
+            />
           </div>
         </div>
-        <div className="floating-note note-one"><span>✦</span><div><small>Siap dibagikan</small><b>Untuk hari bahagia</b></div></div>
-        <div className="floating-note note-two"><span>♡</span><div><small>Dibuat personal</small><b>Seperti kisah kalian</b></div></div>
+        <div className="floating-note note-one"><span>✦</span><div><small>{h.hero.noteOneLabel}</small><b>{h.hero.noteOneTitle}</b></div></div>
+        <div className="floating-note note-two"><span>♡</span><div><small>{h.hero.noteTwoLabel}</small><b>{h.hero.noteTwoTitle}</b></div></div>
       </div>
     </section>
 
-    <TemplateCatalogSection templates={templates} loading={loading} error={error} />
+    <TemplateCatalogSection templates={templates} loading={loading} error={error} lang={lang} copy={h.catalog} />
 
-    <StepsSection />
+    <StepsSection copy={h.steps} />
 
-    <FeedbackSection />
+    <FeedbackSection copy={h.feedback} gmailUrl={h.footer.gmailUrl} />
 
     <footer className="site-footer" role="contentinfo">
-      <a className="brand brand-light brand-wordmark-footer" href="/" aria-label="Daymoment, kembali ke beranda">
+      <a className="brand brand-light brand-wordmark-footer" href="/" aria-label={t.nav.brandAria}>
         <img className="brand-logo brand-logo-wordmark" src="/assets/images/brand/daymoment-logo-white.webp" alt="Daymoment" width="136" height="48" loading="lazy" decoding="async" />
       </a>
-      <div className="footer-socials" aria-label="Media sosial Daymoment">
+      <div className="footer-socials" aria-label={h.footer.socialsAria}>
         <a className="footer-social-link" href="https://www.instagram.com/daymoment_id" target="_blank" rel="noopener noreferrer" aria-label="Instagram Daymoment">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
@@ -511,16 +524,16 @@ export default function HomePage() {
           </svg>
           <span>WhatsApp</span>
         </a>
-        <a className="footer-social-link" href={GMAIL_COMPOSE_URL} target="_blank" rel="noopener noreferrer" aria-label="Email Daymoment via Gmail">
+        <a className="footer-social-link" href={h.footer.gmailUrl} target="_blank" rel="noopener noreferrer" aria-label="Email Daymoment via Gmail">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
             <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
           </svg>
           <span>Email</span>
         </a>
       </div>
-      <small>© {new Date().getFullYear()} Daymoment. Semua hak dilindungi.</small>
+      <small>© {new Date().getFullYear()} {h.footer.copyright}</small>
     </footer>
 
-    <FloatingWhatsAppWidget />
+    <FloatingWhatsAppWidget copy={h.wa} />
   </Layout>;
 }
