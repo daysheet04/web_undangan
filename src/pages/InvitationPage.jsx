@@ -35,7 +35,7 @@ const TEMPLATE_RUNTIME={
   butterfly_bloom:{title:'Butterfly Bloom — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/lunara-azure.css?v=20261112-btn-z1',script:'/assets/js/templates/lunara-azure.js?v=20261201-antibot-v1'}
   ,aurelia_grande:{title:'Aurelia Grande — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/aurelia-grande.css?v=20261110-cover-mobile-v1',script:'/assets/js/templates/aurelia-grande.js?v=20260928-1'}
   ,verdant_vow:{title:'Verdant Vow — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Italianno&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/verdant-vow.css?v=20261019-01',script:null}
-  ,vintage_classic:{title:'Vintage Classic — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Courier+Prime:wght@400&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/vintage-classic.css?v=20261123-colors',script:null}
+  ,vintage_classic:{title:'Vintage Classic — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Courier+Prime:wght@400&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/vintage-classic.css?v=20261202-cover-atelier-v2',script:null}
 };
 const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
@@ -108,7 +108,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
     const isVintage = activeCode==='vintage_classic';
     if(!isJawi && !isLunara && !isVintage)return undefined;
     const hrefs = isVintage
-      ? ['/assets/images/templates/vintage-classic/orn-cover-oval-wreath.webp','/assets/images/templates/vintage-classic/orn-baroque-corner.webp']
+      ? ['/assets/images/templates/vintage-classic/orn-cover-oval-wreath.webp','/assets/images/templates/vintage-classic/orn-baroque-corner.webp','/assets/images/templates/vintage-classic/orn-hero-floral-corner.webp']
       : [isLunara
           ? `/assets/images/templates/lunara-azure/${window.matchMedia('(max-width: 900px)').matches?'lunara-opening-aurora-contour-v1-mobile-hd-v2.webp':'lunara-opening-aurora-contour-v1-hd-v2.webp'}`
           : `${A}${window.matchMedia('(max-width: 700px)').matches?'puspa-cover-washi-v2-mobile.webp':'puspa-cover-washi-v2.webp'}`];

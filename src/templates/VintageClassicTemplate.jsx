@@ -854,6 +854,9 @@ export default function VintageClassicTemplate({
     () => buildVintageCssVars(extractVintageColorsFromPayload(live)),
     [live],
   );
+  const brideInitial = String(bride || 'N').trim().charAt(0).toUpperCase() || 'N';
+  const groomInitial = String(groom || 'R').trim().charAt(0).toUpperCase() || 'R';
+  const monthNumber = String(Math.max(1, MONTHS_UPPER.indexOf(dateParts.monthUpper) + 1)).padStart(2, '0');
   const activeAccountList = giftAccounts || [];
   const rootClasses = [
     'invitation-page vintage-classic',
@@ -872,12 +875,69 @@ export default function VintageClassicTemplate({
       data-vc-motion={motionTier}
       data-slug={live.slug || ''}
     >
-      {/* OPENING COVER (Heirloom Stationery Card + Cameo Rose Wreath + Wax-Seal CTA) */}
+      {/* OPENING COVER (Heirloom Stationery Card + Atelier Stage Framing + Cameo Rose Wreath + Wax-Seal CTA) */}
       <section
         className={`opening-cover vc-opening-cover${coverEntered ? ' is-cover-entered' : ''}${coverSettled ? ' is-cover-settled' : ''}`}
         aria-label="Cover undangan"
       >
-        <div className="vc-cover-stationery">
+        {/* Outer Heritage Atelier Stage Backdrop (responsive botanical corners, gallery frame & desktop side medallions) */}
+        <div className="vc-cover-backdrop" aria-hidden="true">
+          <div className="vc-cover-bg-arch" />
+          <div className="vc-cover-outer-frame">
+            <span className="vc-cover-frame-crown">
+              <VcArchCrown className="vc-cover-frame-crown-svg" />
+            </span>
+            <span className="vc-cover-frame-colophon">
+              <span>✦</span>
+              <span>The Heritage</span>
+              <span>·</span>
+              <span>{dateParts.year}</span>
+              <span>✦</span>
+            </span>
+          </div>
+
+          <TintedOrnament src={`${ASSET_BASE}orn-hero-floral-corner.webp`} className="vc-cover-bg-floral vc-cover-bg-floral-tl" eager />
+          <TintedOrnament src={`${ASSET_BASE}orn-hero-floral-corner.webp`} className="vc-cover-bg-floral vc-cover-bg-floral-tr" eager />
+          <TintedOrnament src={`${ASSET_BASE}orn-hero-floral-corner.webp`} className="vc-cover-bg-floral vc-cover-bg-floral-bl" eager />
+          <TintedOrnament src={`${ASSET_BASE}orn-hero-floral-corner.webp`} className="vc-cover-bg-floral vc-cover-bg-floral-br" eager />
+
+          <div className="vc-cover-flank vc-cover-flank-left">
+            <span className="vc-cover-flank-stem" />
+            <span className="vc-cover-flank-diamond">✦</span>
+            <div className="vc-cover-medallion">
+              <span className="vc-cover-medallion-kicker">Monogram</span>
+              <span className="vc-cover-medallion-mono">
+                {brideInitial}
+                <i>&amp;</i>
+                {groomInitial}
+              </span>
+            </div>
+            <VcBaroqueDivider variant="fleuron" className="vc-cover-flank-fleuron" />
+            <span className="vc-cover-flank-caption">Heirloom Edition</span>
+            <span className="vc-cover-flank-diamond">✦</span>
+            <span className="vc-cover-flank-stem" />
+          </div>
+
+          <div className="vc-cover-flank vc-cover-flank-right">
+            <span className="vc-cover-flank-stem" />
+            <span className="vc-cover-flank-diamond">✦</span>
+            <div className="vc-cover-medallion">
+              <span className="vc-cover-medallion-kicker">Save The Date</span>
+              <strong className="vc-cover-medallion-day">{dateParts.day}</strong>
+              <span className="vc-cover-medallion-my">
+                {monthNumber} · {dateParts.year}
+              </span>
+            </div>
+            <VcBaroqueDivider variant="fleuron" className="vc-cover-flank-fleuron" />
+            <span className="vc-cover-flank-caption">The Wedding Day</span>
+            <span className="vc-cover-flank-diamond">✦</span>
+            <span className="vc-cover-flank-stem" />
+          </div>
+        </div>
+
+        <div className="vc-cover-stationery-wrap">
+          <div className="vc-cover-stationery-under" aria-hidden="true" />
+          <div className="vc-cover-stationery">
           <TintedOrnament src={`${ASSET_BASE}orn-baroque-corner.webp`} className="vc-cover-corner vc-cover-corner-tl" eager />
           <TintedOrnament src={`${ASSET_BASE}orn-baroque-corner.webp`} className="vc-cover-corner vc-cover-corner-tr" eager />
           <TintedOrnament src={`${ASSET_BASE}orn-baroque-corner.webp`} className="vc-cover-corner vc-cover-corner-bl" eager />
@@ -952,6 +1012,7 @@ export default function VintageClassicTemplate({
               </button>
             </div>
           </div>
+        </div>
         </div>
       </section>
 
