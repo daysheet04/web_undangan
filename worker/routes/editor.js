@@ -5,6 +5,7 @@ import { findActiveSlugConflict, hasRealSupabaseConfig, invitationByToken, invit
 import { validUploadedMedia } from '../lib/mediaValidation.js';
 import { isAdminDemoOrder } from '../lib/demoLinks.js';
 import { extractVintageColorsFromPayload } from '../../src/lib/vintageThemeColors.js';
+import { extractThemeColorsForPersistence } from '../../src/lib/islamicThemeConfig.js';
 
 const editor = new Hono();
 const fallbackDemoState = globalThis.__daymoment_demo_state__ || { orders: new Map() };
@@ -23,6 +24,8 @@ const TEMPLATE_COVERS = {
   modern_javanese: '/assets/images/templates/verdant-vow/cinematic/scene-01-grand-gate-v1.webp',
   vintage_classic: '/assets/images/templates/vintage-classic/demo-cover.webp',
   classic_vintage: '/assets/images/templates/vintage-classic/demo-cover.webp',
+  sakinah_islami: '/assets/images/templates/sakinah-islami/demo-cover.webp',
+  noor_sakinah: '/assets/images/templates/sakinah-islami/demo-cover.webp',
 };
 
 function resolveTemplateThumbnail(t) {
@@ -56,7 +59,10 @@ function demoInvitationByToken(token) {
     has_wishes: Boolean(order.package_has_wishes || order.has_wishes),
     gallery_limit: order.gallery_limit || 2,
     slug: order.slug || 'demo-undangan',
-    theme_colors: extractVintageColorsFromPayload(order) || null,
+    theme_colors:
+      extractThemeColorsForPersistence(order, order.template_code) ||
+      extractVintageColorsFromPayload(order) ||
+      null,
     customer_name: order.customer_name,
     customer_email: order.customer_email,
     customer_phone: order.customer_phone,
@@ -129,12 +135,14 @@ editor.get('/editor/:token', async (c) => {
     invitation = await ensurePublishedActiveUntil(c.env, invitation);
     const allTpls = await activeTemplates(c.env);
     const currentPkgCode = String(invitation.package_code || 'signature').toLowerCase().trim();
-    const isCurrentVintage = canonicalTemplateCode(invitation.template_code) === 'vintage_classic';
+    const currentCanonical = canonicalTemplateCode(invitation.template_code);
+    const isCurrentExclusive = currentCanonical === 'vintage_classic' || currentCanonical === 'sakinah_islami';
     const availableTemplates = allTpls
       .filter((t) => t.is_active !== false)
       .filter((t) => {
-        const isTargetVintage = canonicalTemplateCode(t.code) === 'vintage_classic';
-        return isCurrentVintage ? isTargetVintage : !isTargetVintage;
+        const targetCanonical = canonicalTemplateCode(t.code);
+        const isTargetExclusive = targetCanonical === 'vintage_classic' || targetCanonical === 'sakinah_islami';
+        return isCurrentExclusive ? targetCanonical === currentCanonical : !isTargetExclusive;
       })
       .map((t) => ({
         id: t.id,
@@ -158,7 +166,7 @@ editor.get('/editor/:token', async (c) => {
       greetings: Array.isArray(invitation.greetings) ? invitation.greetings : [],
       invitees: [],
       inviteeCount: 0,
-      can_change_template: !isCurrentVintage,
+      can_change_template: !isCurrentExclusive,
       availableTemplates,
       appUrl: c.env.APP_URL,
     });
@@ -169,13 +177,15 @@ editor.get('/editor/:token', async (c) => {
 
   const allTpls = await activeTemplates(c.env);
   const currentPkgCode = String(invitation.package_code || 'signature').toLowerCase().trim();
-  const isCurrentVintage = canonicalTemplateCode(invitation.template_code) === 'vintage_classic';
+  const currentCanonical = canonicalTemplateCode(invitation.template_code);
+  const isCurrentExclusive = currentCanonical === 'vintage_classic' || currentCanonical === 'sakinah_islami';
   const slugLocked = isAdminDemoOrder(invitation);
   const availableTemplates = allTpls
     .filter((t) => t.is_active !== false)
     .filter((t) => {
-      const isTargetVintage = canonicalTemplateCode(t.code) === 'vintage_classic';
-      return isCurrentVintage ? isTargetVintage : !isTargetVintage;
+      const targetCanonical = canonicalTemplateCode(t.code);
+      const isTargetExclusive = targetCanonical === 'vintage_classic' || targetCanonical === 'sakinah_islami';
+      return isCurrentExclusive ? targetCanonical === currentCanonical : !isTargetExclusive;
     })
     .map((t) => ({
       id: t.id,
@@ -188,7 +198,7 @@ editor.get('/editor/:token', async (c) => {
       supported: (t.packages || []).some((p) => String(p.code || '').toLowerCase().trim() === currentPkgCode),
     }));
 
-  return c.json({ ok: true, invitation: { ...invitation, slug_locked: slugLocked }, slug_locked: slugLocked, ...extras, can_change_template: !isCurrentVintage, availableTemplates, appUrl: c.env.APP_URL });
+  return c.json({ ok: true, invitation: { ...invitation, slug_locked: slugLocked }, slug_locked: slugLocked, ...extras, can_change_template: !isCurrentExclusive, availableTemplates, appUrl: c.env.APP_URL });
 });
 
 editor.get('/editor/:token/greetings', async (c) => {
@@ -224,11 +234,12 @@ editor.post('/invitation/change-template', async (c) => {
   }
 
   const invitation = await invitationByToken(c.env, token);
-  if (canonicalTemplateCode(invitation.template_code) === 'vintage_classic') {
+  const currentCanonical = canonicalTemplateCode(invitation.template_code);
+  if (currentCanonical === 'vintage_classic' || currentCanonical === 'sakinah_islami') {
     return c.json({
       ok: false,
-      code: 'THEME_LOCKED_VINTAGE',
-      message: 'Template Vintage Classic memiliki fitur khusus dan tidak dapat diganti ke tema lain.',
+      code: 'THEME_LOCKED_EXCLUSIVE',
+      message: 'Template ini memiliki fitur kustomisasi khusus dan tidak dapat diganti ke tema lain.',
     }, 403);
   }
   const currentPkgCode = String(invitation.package_code || 'signature').toLowerCase().trim();
@@ -243,11 +254,12 @@ editor.post('/invitation/change-template', async (c) => {
     return c.json({ ok: false, message: 'Tema yang dipilih tidak ditemukan.' }, 404);
   }
 
-  if (canonicalTemplateCode(targetTemplate.code) === 'vintage_classic') {
+  const targetCanonical = canonicalTemplateCode(targetTemplate.code);
+  if (targetCanonical === 'vintage_classic' || targetCanonical === 'sakinah_islami') {
     return c.json({
       ok: false,
-      code: 'THEME_TARGET_VINTAGE_LOCKED',
-      message: 'Template Vintage Classic memiliki fitur khusus sehingga tidak dapat dipilih melalui fitur ganti tema.',
+      code: 'THEME_TARGET_EXCLUSIVE_LOCKED',
+      message: 'Template ini memiliki fitur khusus sehingga tidak dapat dipilih melalui fitur ganti tema.',
     }, 403);
   }
 
@@ -311,7 +323,9 @@ editor.post('/invitation/autosave', async (c) => {
   const invitation = await invitationByToken(c.env, cleanText(input.editor_token, 128));
   const slugLocked = isAdminDemoOrder(invitation);
   const clean = invitationInput(input, false);
-  const themeColors = extractVintageColorsFromPayload(input);
+  const themeColors =
+    extractThemeColorsForPersistence(input, invitation.template_code) ||
+    extractVintageColorsFromPayload(input);
   let slug = null;
   if (slugLocked) {
     slug = {
@@ -745,7 +759,9 @@ editor.post('/invitation/publish', async (c) => {
   const input = await c.req.json();
   const invitation = await invitationByToken(c.env, cleanText(input.editor_token, 128));
   const clean = invitationInput(input, true);
-  const themeColors = extractVintageColorsFromPayload(input);
+  const themeColors =
+    extractThemeColorsForPersistence(input, invitation.template_code) ||
+    extractVintageColorsFromPayload(input);
   const required = {
     groom_full_name: 'Nama lengkap mempelai pria', groom_nickname: 'Nama panggilan mempelai pria', groom_father: 'Nama ayah mempelai pria', groom_mother: 'Nama ibu mempelai pria',
     bride_full_name: 'Nama lengkap mempelai wanita', bride_nickname: 'Nama panggilan mempelai wanita', bride_father: 'Nama ayah mempelai wanita', bride_mother: 'Nama ibu mempelai wanita',

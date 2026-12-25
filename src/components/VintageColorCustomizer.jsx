@@ -9,6 +9,12 @@ import {
   normalizeVintageColors,
   sanitizeHex,
 } from '../lib/vintageThemeColors.js';
+import {
+  ISLAMIC_COLOR_DEFAULTS,
+  ISLAMIC_COLOR_PRESETS,
+  areIslamicColorsEqual,
+  normalizeIslamicColors,
+} from '../lib/islamicThemeConfig.js';
 
 export default function VintageColorCustomizer({
   value,
@@ -18,8 +24,15 @@ export default function VintageColorCustomizer({
   defaultOpen = true,
   compact = false,
   id = 'vintageColorCustomizer',
+  themeMode = 'vintage',
 }) {
-  const colors = normalizeVintageColors(value);
+  const isIslamic = themeMode === 'islamic';
+  const defaults = isIslamic ? ISLAMIC_COLOR_DEFAULTS : VINTAGE_COLOR_DEFAULTS;
+  const presets = isIslamic ? ISLAMIC_COLOR_PRESETS : VINTAGE_COLOR_PRESETS;
+  const normalize = isIslamic ? normalizeIslamicColors : normalizeVintageColors;
+  const areEqual = isIslamic ? areIslamicColorsEqual : areVintageColorsEqual;
+
+  const colors = normalize(value);
   const headingId = useId();
   const [hexDrafts, setHexDrafts] = useState(colors);
   const [activeFieldKey, setActiveFieldKey] = useState('bg');
@@ -36,13 +49,13 @@ export default function VintageColorCustomizer({
   };
 
   useEffect(() => {
-    setHexDrafts(normalizeVintageColors(value));
-  }, [value]);
+    setHexDrafts(normalize(value));
+  }, [value, isIslamic]);
 
-  const isDefault = areVintageColorsEqual(colors, VINTAGE_COLOR_DEFAULTS);
+  const isDefault = areEqual(colors, defaults);
 
   const handleSelectPreset = (presetColors) => {
-    onChange(normalizeVintageColors(presetColors));
+    onChange(normalize(presetColors));
   };
 
   const handlePickerChange = (key, rawHex) => {
@@ -71,7 +84,7 @@ export default function VintageColorCustomizer({
   };
 
   const handleReset = () => {
-    onChange({ ...VINTAGE_COLOR_DEFAULTS });
+    onChange({ ...defaults });
   };
 
   return (
@@ -83,7 +96,9 @@ export default function VintageColorCustomizer({
     >
       <div className="vc-color-header">
         <div className="vc-color-header-copy">
-          <span className="vc-color-pill-tag">Khusus Vintage Classic</span>
+          <span className={`vc-color-pill-tag${isIslamic ? ' is-pill-emerald' : ''}`}>
+            {isIslamic ? 'Khusus Noor Sakinah (Islami)' : 'Khusus Vintage Classic'}
+          </span>
           <h3 id={headingId} className="vc-color-title">
             Palet Warna &amp; Ornamen
           </h3>
@@ -106,7 +121,7 @@ export default function VintageColorCustomizer({
               className="vc-color-btn-ghost"
               onClick={handleReset}
               data-vc-reset-colors
-              title="Kembalikan ke palet bawaan Kertas Klasik"
+              title={isIslamic ? 'Kembalikan ke palet bawaan Zamrud Sakinah' : 'Kembalikan ke palet bawaan Kertas Klasik'}
             >
               Reset
             </button>
@@ -131,8 +146,8 @@ export default function VintageColorCustomizer({
               <span>Pilih nuansa siap pakai atau sesuaikan warna sendiri di bawah</span>
             </div>
             <div className="vc-color-presets" role="list">
-              {VINTAGE_COLOR_PRESETS.map((preset) => {
-                const active = areVintageColorsEqual(colors, preset.colors);
+              {presets.map((preset) => {
+                const active = areEqual(colors, preset.colors);
                 return (
                   <button
                     key={preset.id}

@@ -1,6 +1,7 @@
 import { database, many, one } from './database.js';
 import { cleanText } from './helpers.js';
 import { extractVintageColorsFromPayload, normalizeVintageColors } from '../../src/lib/vintageThemeColors.js';
+import { extractThemeColorsForPersistence } from '../../src/lib/islamicThemeConfig.js';
 
 export function canonicalTemplateCode(rawCode) {
   const code = String(rawCode || '').toLowerCase().trim();
@@ -18,6 +19,9 @@ export function canonicalTemplateCode(rawCode) {
   }
   if (code === 'vintage_classic' || code === 'vintage-classic' || code === 'classic_vintage' || code === 'classic-vintage' || code === 'vintage_editorial' || code === 'vintage-editorial' || code === 'the_heritage' || code === 'the-heritage') {
     return 'vintage_classic';
+  }
+  if (code === 'sakinah_islami' || code === 'sakinah-islami' || code === 'noor_sakinah' || code === 'noor-sakinah' || code === 'islami' || code === 'islamic_royal' || code === 'islamic-royal' || code === 'islamic_heritage' || code === 'islamic-heritage') {
+    return 'sakinah_islami';
   }
   return code;
 }
@@ -102,6 +106,16 @@ const FALLBACK_TEMPLATES = [
       { id: 15, code: 'prestige', name: 'Prestige', tagline: 'Pengalaman vintage editorial lengkap dengan amplop digital.', price: 99000, gallery_limit: 5, has_music: true, has_gift: true, has_wishes: true, sort_order: 3, is_active: true },
     ],
   },
+  {
+    id: 6, code: 'sakinah_islami', name: 'Noor Sakinah', category: 'Islamic Royal',
+    description: 'Undangan pernikahan Islami mewah dengan animasi pembuka 3D ordeng & siluet masjid, pilihan Surah Al-Qur’an default/custom, mode foto atau tanpa foto mannequin adat, bunga bergoyang unik di tiap bagian, serta kustomisasi warna.',
+    thumbnail: '/assets/images/templates/sakinah-islami/demo-cover.webp', phone_cover: null, is_active: true,
+    template_packages: [
+      { id: 16, code: 'essential', name: 'Essential', tagline: 'Undangan Islami elegan lengkap dengan Surah pilihan & mode tanpa foto.', price: 58000, gallery_limit: 2, has_music: false, has_gift: false, has_wishes: false, sort_order: 1, is_active: true },
+      { id: 17, code: 'signature', name: 'Signature', tagline: 'Lebih khidmat dengan musik latar Islami dan buku tamu doa restu.', price: 95000, gallery_limit: 3, has_music: true, has_gift: false, has_wishes: true, sort_order: 2, is_active: true },
+      { id: 18, code: 'prestige', name: 'Prestige', tagline: 'Pengalaman Islami Royal lengkap dengan amplop digital dan folio kenangan.', price: 99000, gallery_limit: 5, has_music: true, has_gift: true, has_wishes: true, sort_order: 3, is_active: true },
+    ],
+  },
 ];
 
 function templateMediaUrl(source) {
@@ -175,6 +189,10 @@ export async function templateByCode(env, code) {
     if (readError) throw readError;
     exists = (data || []).some((item) => matchesTemplateIdentifier(item, target));
   }
+  if (!exists) {
+    const fallbackMatch = normalizeTemplates(FALLBACK_TEMPLATES).find((item) => matchesTemplateIdentifier(item, target));
+    if (fallbackMatch) return fallbackMatch;
+  }
   const error = new Error(exists ? 'Template ini sedang maintenance dan belum dapat dipesan.' : 'Template tidak ditemukan.');
   error.status = exists ? 503 : 404;
   throw error;
@@ -216,7 +234,7 @@ function isMissingThemeColorsColumnError(error) {
   return code === '42703' || code === 'PGRST204' || /theme_colors/i.test(msg);
 }
 
-async function loadThemeColorsFallback(env, invitationId) {
+async function loadThemeColorsFallback(env, invitationId, templateCode = '') {
   if (!invitationId || !hasRealSupabaseConfig(env)) return null;
   try {
     const { data, error } = await database(env)
@@ -225,6 +243,8 @@ async function loadThemeColorsFallback(env, invitationId) {
       .eq('key', `inv_theme_${invitationId}`)
       .maybeSingle();
     if (error || !data?.value) return null;
+    const islamicPayload = extractThemeColorsForPersistence({ theme_colors: data.value }, templateCode);
+    if (islamicPayload) return islamicPayload;
     return normalizeVintageColors(data.value, { fallbackToDefaults: false });
   } catch {
     return null;
@@ -246,11 +266,13 @@ async function saveThemeColorsFallback(env, invitationId, themeColors) {
 
 async function hydrateInvitationThemeColors(env, merged) {
   if (!merged) return merged;
-  const direct = extractVintageColorsFromPayload(merged);
+  const direct =
+    extractThemeColorsForPersistence(merged, merged.template_code) ||
+    extractVintageColorsFromPayload(merged);
   if (direct) {
     return { ...merged, theme_colors: direct };
   }
-  const fallback = await loadThemeColorsFallback(env, merged.id);
+  const fallback = await loadThemeColorsFallback(env, merged.id, merged.template_code);
   return { ...merged, theme_colors: fallback || null };
 }
 
@@ -332,7 +354,10 @@ export async function invitationByToken(env, token) {
       customer_email: order.customer_email,
       customer_phone: order.customer_phone,
       slug: order.slug || 'demo-undangan',
-      theme_colors: extractVintageColorsFromPayload(order) || null,
+      theme_colors:
+        extractThemeColorsForPersistence(order, order.template_code) ||
+        extractVintageColorsFromPayload(order) ||
+        null,
       is_active: Boolean(order.is_active),
       active_until: order.active_until || null,
       published_at: order.published_at || null,
@@ -462,7 +487,10 @@ export async function publishedInvitation(env, slug) {
     return {
       ...order,
       id: `demo-${order.order_code}`,
-      theme_colors: extractVintageColorsFromPayload(order) || null,
+      theme_colors:
+        extractThemeColorsForPersistence(order, order.template_code) ||
+        extractVintageColorsFromPayload(order) ||
+        null,
     };
   }
   const db = database(env);

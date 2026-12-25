@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Loading, ErrorState } from '../components/Layout.jsx';
 import BuilderRsvpPanel from '../components/BuilderRsvpPanel.jsx';
 import VintageColorCustomizer from '../components/VintageColorCustomizer.jsx';
+import IslamicCustomizer from '../components/IslamicCustomizer.jsx';
 import VintageStoryEditor from '../components/VintageStoryEditor.jsx';
 import { mediaUrl } from '../lib/api.js';
 import { useBodyClass, useDocumentTitle, useHeadLinks, useLegacyScripts, useRemote } from '../lib/hooks.js';
@@ -12,6 +13,14 @@ import {
   isVintageTemplateCode,
   normalizeVintageColors,
 } from '../lib/vintageThemeColors.js';
+import {
+  ISLAMIC_CONFIG_FORM_FIELDS,
+  extractIslamicColorsFromPayload,
+  extractIslamicConfigFromPayload,
+  isIslamicTemplateCode,
+  normalizeIslamicColors,
+  normalizeIslamicConfig,
+} from '../lib/islamicThemeConfig.js';
 
 const providers=['BCA','BRI','BNI','Mandiri','BSI','CIMB Niaga','PermataBank','SeaBank','Jago','GoPay','DANA','OVO','ShopeePay','Lainnya'];
 const salutations=['Bapak/Ibu/Saudara/i','Bapak & Ibu','Saudara/i','Keluarga','Teman/Sahabat'];
@@ -31,6 +40,9 @@ const TEMPLATE_THUMBNAILS = {
   vintage_classic: '/assets/images/templates/vintage-classic/demo-cover.webp',
   'vintage-classic': '/assets/images/templates/vintage-classic/demo-cover.webp',
   classic_vintage: '/assets/images/templates/vintage-classic/demo-cover.webp',
+  sakinah_islami: '/assets/images/templates/sakinah-islami/demo-cover.webp',
+  'sakinah-islami': '/assets/images/templates/sakinah-islami/demo-cover.webp',
+  noor_sakinah: '/assets/images/templates/sakinah-islami/demo-cover.webp',
 };
 
 function getTemplateCover(tpl) {
@@ -55,16 +67,25 @@ export default function BuilderPage({token}){
   const [themeChangeToast, setThemeChangeToast] = useState(null);
   const [vintageColors, setVintageColors] = useState(() => normalizeVintageColors(null));
   const [colorPanelOpen, setColorPanelOpen] = useState(true);
+  const [islamicConfig, setIslamicConfig] = useState(() => normalizeIslamicConfig(null));
+  const [islamicPanelOpen, setIslamicPanelOpen] = useState(true);
   const [vintageStoryText, setVintageStoryText] = useState('');
 
   const loadedInvitationId = state.data?.invitation?.id;
+  const loadedTemplateCode = state.data?.invitation?.template_code || '';
   const loadedThemeColorsJson = JSON.stringify(state.data?.invitation?.theme_colors || null);
   const loadedLoveStory = state.data?.invitation?.love_story || '';
   useEffect(() => {
     if (!state.data?.invitation) return;
-    setVintageColors(normalizeVintageColors(extractVintageColorsFromPayload(state.data.invitation)));
+    const inv = state.data.invitation;
+    if (isIslamicTemplateCode(inv.template_code)) {
+      setVintageColors(normalizeIslamicColors(extractIslamicColorsFromPayload(inv)));
+      setIslamicConfig(extractIslamicConfigFromPayload(inv));
+    } else {
+      setVintageColors(normalizeVintageColors(extractVintageColorsFromPayload(inv)));
+    }
     setVintageStoryText(loadedLoveStory);
-  }, [loadedInvitationId, loadedThemeColorsJson, loadedLoveStory]);
+  }, [loadedInvitationId, loadedTemplateCode, loadedThemeColorsJson, loadedLoveStory]);
 
   useEffect(()=>{
     if(!showPaymentSuccess||state.loading||state.error)return undefined;
@@ -91,7 +112,10 @@ export default function BuilderPage({token}){
   const currentTemplateCode = selectedTemplateCode || i.template_code;
   const currentTemplateName = selectedTemplateName || i.template_name;
   const isVintageTheme = isVintageTemplateCode(currentTemplateCode);
-  const canChangeTheme = !isVintageTheme && state.data?.can_change_template !== false;
+  const isIslamicTheme = isIslamicTemplateCode(currentTemplateCode);
+  const isColorCustomTheme = isVintageTheme || isIslamicTheme;
+  const isExclusiveTheme = isVintageTheme || isIslamicTheme;
+  const canChangeTheme = !isExclusiveTheme && state.data?.can_change_template !== false;
 
   const fallbackTemplates = [
     {
@@ -129,17 +153,26 @@ export default function BuilderPage({token}){
       description: 'Lembaran editorial heritage bersih dengan ornamen ukiran botani dan palet warna yang dapat dikustomisasi.',
       thumbnail: '/assets/images/templates/vintage-classic/demo-cover.webp',
     },
+    {
+      code: 'sakinah_islami',
+      name: 'Noor Sakinah',
+      category: 'Islamic Royal',
+      description: 'Undangan Islami mewah dengan animasi 3D ordeng & masjid, pilihan Surah Al-Qur’an, mode foto/tanpa foto busana adat, dan kustomisasi warna.',
+      thumbnail: '/assets/images/templates/sakinah-islami/demo-cover.webp',
+    },
   ];
 
   const rawTemplateList = (availableTemplates && availableTemplates.length > 0)
     ? availableTemplates
     : fallbackTemplates;
   const templateList = rawTemplateList.filter((tpl) =>
-    isVintageTheme ? isVintageTemplateCode(tpl.code) : !isVintageTemplateCode(tpl.code),
+    isExclusiveTheme
+      ? (isVintageTheme ? isVintageTemplateCode(tpl.code) : isIslamicTemplateCode(tpl.code))
+      : (!isVintageTemplateCode(tpl.code) && !isIslamicTemplateCode(tpl.code)),
   );
 
   const handleChangeTemplate = async (targetTemplateCode) => {
-    if (!canChangeTheme || isVintageTemplateCode(targetTemplateCode) || targetTemplateCode === currentTemplateCode || isChangingTheme) return;
+    if (!canChangeTheme || isVintageTemplateCode(targetTemplateCode) || isIslamicTemplateCode(targetTemplateCode) || targetTemplateCode === currentTemplateCode || isChangingTheme) return;
     setIsChangingTheme(true);
     try {
       const res = await fetch('/api/invitation/change-template', {
@@ -220,7 +253,7 @@ export default function BuilderPage({token}){
         invitation: {
           ...i,
           ...latest,
-          ...(isVintageTemplateCode(currentTemplateCode) ? { theme_colors: vintageColors } : {}),
+          ...(isColorCustomTheme ? { theme_colors: vintageColors } : {}),
         },
         templateCode: currentTemplateCode,
         templateName: currentTemplateName,
@@ -237,7 +270,7 @@ export default function BuilderPage({token}){
     }
   };
   const handleVintageColorsChange = (nextColors) => {
-    const normalized = normalizeVintageColors(nextColors);
+    const normalized = isIslamicTheme ? normalizeIslamicColors(nextColors) : normalizeVintageColors(nextColors);
     setVintageColors(normalized);
     const flatFields = {};
     for (const field of VINTAGE_COLOR_FIELDS) {
@@ -255,8 +288,41 @@ export default function BuilderPage({token}){
     }
     const previewIframe = document.getElementById('livePreview');
     if (previewIframe?.contentWindow) {
+      const mergedThemeColors = isIslamicTheme ? { ...normalized, islamic: islamicConfig } : normalized;
       previewIframe.contentWindow.postMessage(
-        { type: 'invitation:update', data: { ...flatFields, theme_colors: normalized } },
+        { type: 'invitation:update', data: { ...flatFields, theme_colors: mergedThemeColors } },
+        window.location.origin,
+      );
+    }
+  };
+  const handleIslamicConfigChange = (nextConfig) => {
+    const normalized = normalizeIslamicConfig(nextConfig);
+    setIslamicConfig(normalized);
+    const flatFields = {};
+    for (const field of ISLAMIC_CONFIG_FORM_FIELDS) {
+      flatFields[field.formName] = normalized[field.key];
+    }
+    const form = document.getElementById('invitationForm');
+    if (form) {
+      for (const field of ISLAMIC_CONFIG_FORM_FIELDS) {
+        const inputEl = form.elements.namedItem(field.formName);
+        if (inputEl && 'value' in inputEl) {
+          inputEl.value = normalized[field.key];
+        }
+      }
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const previewIframe = document.getElementById('livePreview');
+    if (previewIframe?.contentWindow) {
+      previewIframe.contentWindow.postMessage(
+        {
+          type: 'invitation:update',
+          data: {
+            ...flatFields,
+            islamic_config: normalized,
+            theme_colors: { ...vintageColors, islamic: normalized },
+          },
+        },
         window.location.origin,
       );
     }
@@ -309,8 +375,17 @@ export default function BuilderPage({token}){
     </div>
     <div className="mobile-builder-tabs" role="tablist"><button type="button" className="active" data-builder-tab="form">Form</button><button type="button" data-builder-tab="preview">Preview</button></div>
     <div className="builder-content"><section className="builder-form-pane" data-builder-pane="form"><div className="builder-progress"><div className="progress-line"><span id="progressBar" style={{width:'11.111%'}}/></div><div className="progress-copy"><span id="stepCaption">Langkah 1 dari 9</span><strong id="stepTitle">Data Pengantin</strong></div><nav className="builder-step-pills" aria-label="Navigasi langkah editor"><button type="button" className="btn-step-pill active" data-step-target="0">1. Pengantin</button><button type="button" className="btn-step-pill" data-step-target="1">2. Orang Tua</button><button type="button" className="btn-step-pill" data-step-target="2">3. Acara</button><button type="button" className="btn-step-pill" data-step-target="3">4. Lokasi</button><button type="button" className="btn-step-pill" data-step-target="4">5. Cerita &amp; Foto</button>{(hasGift||hasMusic)&&<button type="button" className="btn-step-pill" data-step-target="5">6. {hasGift?'Hadiah & Musik':'Musik'}</button>}<button type="button" className="btn-step-pill" data-step-target={hasGift||hasMusic?'6':'5'}>Daftar Tamu</button><button type="button" className="btn-step-pill" data-step-target={hasGift||hasMusic?'7':'6'}>URL Undangan</button><button type="button" className="btn-step-pill" data-step-target={hasGift||hasMusic?'8':'7'}>Publish</button>{hasWishes&&<button type="button" className="btn-step-pill" data-step-target={rsvpStepIndex}>Ucapan &amp; RSVP</button>}</nav>{published&&activeUntilLabel&&<div className={`builder-expiry-line ${activationState}`}><span>{activationState==='active'?'●':'○'}</span><span>{activationTitle}</span></div>}</div>
-      {isVintageTheme && (
+      {isIslamicTheme && (
+        <IslamicCustomizer
+          value={islamicConfig}
+          onChange={handleIslamicConfigChange}
+          open={islamicPanelOpen}
+          onToggleOpen={setIslamicPanelOpen}
+        />
+      )}
+      {isColorCustomTheme && (
         <VintageColorCustomizer
+          themeMode={isIslamicTheme ? 'islamic' : 'vintage'}
           value={vintageColors}
           onChange={handleVintageColorsChange}
           open={colorPanelOpen}
@@ -318,13 +393,23 @@ export default function BuilderPage({token}){
         />
       )}
       <form id="invitationForm" autoComplete="off">
-        {isVintageTheme &&
+        {isColorCustomTheme &&
           VINTAGE_COLOR_FIELDS.map((field) => (
             <input
               key={field.formName}
               type="hidden"
               name={field.formName}
               value={vintageColors[field.key]}
+              readOnly
+            />
+          ))}
+        {isIslamicTheme &&
+          ISLAMIC_CONFIG_FORM_FIELDS.map((field) => (
+            <input
+              key={field.formName}
+              type="hidden"
+              name={field.formName}
+              value={islamicConfig[field.key]}
               readOnly
             />
           ))}
@@ -345,7 +430,7 @@ export default function BuilderPage({token}){
             </div>
           </Card>
         </section>
-        <section className="form-step" data-step="4" data-title="Cerita dan Foto"><Intro icon="✦" title="Hidupkan ceritamu" copy={isVintageTheme ? 'Khusus Vintage Classic: susun perjalanan cintamu menjadi peta tahunan singkat yang rapi dan foto pilihan.' : 'Tambahkan cerita singkat dan foto pilihan. Gambar akan dikompres sebelum diunggah.'}/>{isVintageTheme ? (<><input type="hidden" name="love_story" value={vintageStoryText} readOnly /><VintageStoryEditor value={vintageStoryText} onChange={handleVintageStoryChange} /><Card><div className="field-grid"><TextField full label="Instagram pasangan (opsional)" name="instagram" value={i.instagram} placeholder="andindanisa"/></div></Card></>) : (<Card><label className="field full"><span>Kisah singkat pasangan <b>*</b></span><textarea name="love_story" rows="6" maxLength="3000" required defaultValue={i.love_story||''}/><small><span data-char-count="love_story">0</span>/3000 karakter</small></label><TextField full label="Instagram pasangan (opsional)" name="instagram" value={i.instagram} placeholder="andindanisa"/></Card>)}
+        <section className="form-step" data-step="4" data-title="Cerita dan Foto"><Intro icon="✦" title="Hidupkan ceritamu" copy={isExclusiveTheme ? (isIslamicTheme ? 'Susun kisah perjalanan cintamu menjadi peta tahunan Islami. Foto di bawah digunakan jika Mode Pakai Foto atau Upload Ilustrasi Sendiri aktif.' : 'Khusus Vintage Classic: susun perjalanan cintamu menjadi peta tahunan singkat yang rapi dan foto pilihan.') : 'Tambahkan cerita singkat dan foto pilihan. Gambar akan dikompres sebelum diunggah.'}/>{isExclusiveTheme ? (<><input type="hidden" name="love_story" value={vintageStoryText} readOnly /><VintageStoryEditor value={vintageStoryText} onChange={handleVintageStoryChange} /><Card><div className="field-grid"><TextField full label="Instagram pasangan (opsional)" name="instagram" value={i.instagram} placeholder="andindanisa"/></div></Card></>) : (<Card><label className="field full"><span>Kisah singkat pasangan <b>*</b></span><textarea name="love_story" rows="6" maxLength="3000" required defaultValue={i.love_story||''}/><small><span data-char-count="love_story">0</span>/3000 karakter</small></label><TextField full label="Instagram pasangan (opsional)" name="instagram" value={i.instagram} placeholder="andindanisa"/></Card>)}
         {['verdant_vow', 'aurelia_grande'].includes(currentTemplateCode) && (
           <div className="form-section-card upload-section verdant-couple-card" id="verdantCoupleStudio">
             <div className="upload-heading">
@@ -415,7 +500,7 @@ export default function BuilderPage({token}){
             </div>
           </div>
         )}
-        <UploadCard title="Foto cover" help="JPG, PNG, atau WEBP · otomatis dikompres"><label className="cover-upload"><input type="file" id="coverInput" accept="image/jpeg,image/png,image/webp"/><img id="coverThumb" src={mediaUrl(i.cover_image)} alt="Preview foto cover"/><span><b>Ganti foto cover</b><small>Gambar akan dipotong menyesuaikan desain.</small></span></label><div className="photo-adjust-bar"><button type="button" className="button button-secondary button-small" id="btnAdjustCover" data-adjust-target="cover">📐 Atur Posisi / Zoom</button></div></UploadCard><UploadCard title="Foto masing-masing mempelai" help="Dipakai pada profil pria dan wanita di undangan."><div className="couple-photo-editor"><ProfileUpload id="brideInput" thumb="brideThumb" src={mediaUrl(i.bride_photo)} label="Foto wanita" kind="bride"/><ProfileUpload id="groomInput" thumb="groomThumb" src={mediaUrl(i.groom_photo)} label="Foto pria" kind="groom"/></div></UploadCard><div className="form-section-card upload-section"><div className="upload-heading"><div><h2>Galeri</h2><p>Maksimal {galleryLimit} foto sesuai paket {i.package_name}; gambar otomatis dikompres</p></div><span id="galleryCount">{galleryMedia.length}/{galleryLimit}</span></div><div className="gallery-editor" id="galleryEditor">{galleryMedia.map(photo=><figure data-media-id={photo.id} key={photo.id}><img src={mediaUrl(photo.file_path)} alt="Foto galeri" loading="lazy" decoding="async"/><button type="button" className="btn-adjust-gallery" data-adjust-photo={photo.id} title="Atur posisi & zoom foto">📐</button><button type="button" data-delete-photo={photo.id} title="Hapus foto">×</button></figure>)}<label className="gallery-add" id="galleryAdd"><input type="file" id="galleryInput" accept="image/jpeg,image/png,image/webp"/><span>＋</span><small>Tambah foto</small></label></div></div></section>
+        <UploadCard title="Foto cover" help="JPG, PNG, atau WEBP · otomatis dikompres"><label className="cover-upload"><input type="file" id="coverInput" accept="image/jpeg,image/png,image/webp"/><img id="coverThumb" src={mediaUrl(i.cover_image)} alt="Preview foto cover"/><span><b>Ganti foto cover</b><small>Gambar akan dipotong menyesuaikan template.</small></span></label><div className="photo-adjust-bar"><button type="button" className="button button-secondary button-small" id="btnAdjustCover" data-adjust-target="cover">📐 Atur Posisi / Zoom</button></div></UploadCard><UploadCard title="Foto masing-masing mempelai" help="Dipakai pada profil pria dan wanita di undangan."><div className="couple-photo-editor"><ProfileUpload id="brideInput" thumb="brideThumb" src={mediaUrl(i.bride_photo)} label="Foto wanita" kind="bride"/><ProfileUpload id="groomInput" thumb="groomThumb" src={mediaUrl(i.groom_photo)} label="Foto pria" kind="groom"/></div></UploadCard><div className="form-section-card upload-section"><div className="upload-heading"><div><h2>Galeri</h2><p>Maksimal {galleryLimit} foto sesuai paket {i.package_name}; gambar otomatis dikompres</p></div><span id="galleryCount">{galleryMedia.length}/{galleryLimit}</span></div><div className="gallery-editor" id="galleryEditor">{galleryMedia.map(photo=><figure data-media-id={photo.id} key={photo.id}><img src={mediaUrl(photo.file_path)} alt="Foto galeri" loading="lazy" decoding="async"/><button type="button" className="btn-adjust-gallery" data-adjust-photo={photo.id} title="Atur posisi & zoom foto">📐</button><button type="button" data-delete-photo={photo.id} title="Hapus foto">×</button></figure>)}<label className="gallery-add" id="galleryAdd"><input type="file" id="galleryInput" accept="image/jpeg,image/png,image/webp"/><span>＋</span><small>Tambah foto</small></label></div></div></section>
         {(hasGift||hasMusic)&&<section className="form-step" data-step="5" data-title={hasGift?'Hadiah dan Musik':'Musik'}><Intro icon="♪" title={hasGift?'Amplop digital dan musik':'Musik undangan'} copy={hasGift?'Tambahkan beberapa rekening atau e-wallet, lalu unggah musik latar undangan.':'Unggah musik latar untuk menemani tamu membuka undangan.'}/>{hasGift&&<Card><div className="upload-heading"><div><h2>Rekening hadiah</h2><p>Bisa bank maupun e-wallet, maksimal sepuluh.</p></div><button type="button" className="button button-secondary button-small" id="addGiftAccount">+ Tambah</button></div><div className="gift-account-editor" id="giftAccountEditor">{giftAccounts.map(account=><GiftRow key={account.id} account={account}/>)}</div><div className="empty-editor-note" id="giftEmpty" hidden={giftAccounts.length>0}>Belum ada rekening. Klik “Tambah” untuk membuat amplop digital.</div><button type="button" className="button button-primary" id="saveGiftAccounts">Simpan rekening</button></Card>}{hasMusic&&<UploadCard title="Musik undangan" help="MP3, M4A, OGG, atau WAV · maksimal 12 MB."><label className="music-upload-card"><input type="file" id="musicInput" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav"/><span className="music-upload-icon">♪</span><span><b id="musicTitle">{i.music_title||'Pilih musik dari perangkat'}</b><small>Musik diputar melalui tombol musik pada undangan.</small></span></label></UploadCard>}</section>}
         <section className="form-step" data-step="6" data-title="Daftar Tamu">
           <Intro icon="⌁" title="Buat link untuk setiap tamu" copy={personalLinksAvailable?'Nama tamu akan langsung tampil pada cover ketika link pribadinya dibuka.':'Simpan nama tamu sekarang. Link personal akan tersedia setelah undangan dipublish dan aktif.'}/>
@@ -487,7 +572,7 @@ export default function BuilderPage({token}){
           />
         </section>
       )}<div className="builder-nav"><button type="button" className="button button-secondary" id="prevStep" disabled>← Sebelumnya</button><button type="button" className="button button-primary" id="nextStep">Selanjutnya →</button></div></section>
-      <aside className="builder-preview-pane" data-builder-pane="preview"><div className="preview-toolbar"><div><span>Live Preview</span><small id="previewTemplateName">{currentTemplateName}</small></div><div className="preview-toolbar-actions">{isVintageTheme && <button type="button" className="btn-preview-change-theme" onClick={handleJumpToColorPanel} title="Atur warna latar &amp; ornamen">🎨 Warna</button>}{canChangeTheme && <button type="button" className="btn-preview-change-theme" onClick={()=>setShowThemeModal(true)} title="Pilih tema lain">🎨 Ganti Tema</button>}<button type="button" data-refresh-preview title="Refresh Preview">↻</button></div></div><div className="device-frame"><div className="device-notch"/><iframe id="livePreview" title="Live preview undangan" src={`/template/${currentTemplateCode}?embed=1&token=${token}`}/></div><p className="preview-tip">Perubahan form tampil langsung di sini dan disimpan otomatis.</p></aside>
+      <aside className="builder-preview-pane" data-builder-pane="preview"><div className="preview-toolbar"><div><span>Live Preview</span><small id="previewTemplateName">{currentTemplateName}</small></div><div className="preview-toolbar-actions">{isColorCustomTheme && <button type="button" className="btn-preview-change-theme" onClick={handleJumpToColorPanel} title="Atur warna latar &amp; ornamen">🎨 Warna</button>}{canChangeTheme && <button type="button" className="btn-preview-change-theme" onClick={()=>setShowThemeModal(true)} title="Pilih tema lain">🎨 Ganti Tema</button>}<button type="button" data-refresh-preview title="Refresh Preview">↻</button></div></div><div className="device-frame"><div className="device-notch"/><iframe id="livePreview" title="Live preview undangan" src={`/template/${currentTemplateCode}?embed=1&token=${token}`}/></div><p className="preview-tip">Perubahan form tampil langsung di sini dan disimpan otomatis.</p></aside>
     </div>
     <dialog className="publish-activation-dialog" id="publishActivationDialog"><div className="publish-activation-card"><span className="publish-activation-icon">✓</span><span className="eyebrow">Undangan berhasil diterbitkan</span><h2>Link aktif selama 2 bulan</h2><p>Masa aktif dimulai hari ini. Tamu dapat membuka undangan sampai:</p><strong className="publish-active-until" id="publishActiveUntil">-</strong><small>Tanggal berakhir ini tidak berubah saat undangan diedit ulang.</small><button className="button button-primary button-wide" id="continueAfterPublish" type="button">Lihat tautan undangan →</button></div></dialog>
     <dialog className="invitee-edit-dialog" id="inviteeEditDialog">

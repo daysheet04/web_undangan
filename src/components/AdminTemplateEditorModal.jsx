@@ -2,8 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { del, get, mediaUrl, post, put } from '../lib/api.js';
 import AdminCoverAdjusterModal from './AdminCoverAdjusterModal.jsx';
 import VintageColorCustomizer from './VintageColorCustomizer.jsx';
+import IslamicCustomizer from './IslamicCustomizer.jsx';
 import VintageStoryEditor from './VintageStoryEditor.jsx';
 import { isVintageTemplateCode, normalizeVintageColors } from '../lib/vintageThemeColors.js';
+import {
+  extractIslamicColorsFromPayload,
+  extractIslamicConfigFromPayload,
+  isIslamicTemplateCode,
+  normalizeIslamicColors,
+  normalizeIslamicConfig,
+} from '../lib/islamicThemeConfig.js';
 
 const BANK_PROVIDERS = [
   'BCA',
@@ -1705,7 +1713,7 @@ export default function AdminTemplateEditorModal({ isOpen, onClose, template, on
                   <span className="box-title">📖 Kisah Pasangan &amp; Instagram</span>
                 </div>
                 <div className="editor-fields-group">
-                  {isVintageTemplateCode(template?.code) ? (
+                  {isVintageTemplateCode(template?.code) || isIslamicTemplateCode(template?.code) ? (
                     <VintageStoryEditor
                       compact
                       value={invitation.love_story || ''}
@@ -1733,6 +1741,36 @@ export default function AdminTemplateEditorModal({ isOpen, onClose, template, on
                   </label>
                 </div>
               </div>
+
+              {isIslamicTemplateCode(template?.code) && (
+                <>
+                  <IslamicCustomizer
+                    compact
+                    defaultOpen={true}
+                    value={extractIslamicConfigFromPayload(invitation)}
+                    onChange={(nextIslamic) => {
+                      const cleanColors = normalizeIslamicColors(extractIslamicColorsFromPayload(invitation));
+                      handleFieldChange('theme_colors', {
+                        ...cleanColors,
+                        islamic: normalizeIslamicConfig(nextIslamic),
+                      });
+                    }}
+                  />
+                  <VintageColorCustomizer
+                    compact
+                    themeMode="islamic"
+                    defaultOpen={true}
+                    value={extractIslamicColorsFromPayload(invitation)}
+                    onChange={(nextColors) => {
+                      const currentIslamic = extractIslamicConfigFromPayload(invitation);
+                      handleFieldChange('theme_colors', {
+                        ...normalizeIslamicColors(nextColors),
+                        islamic: currentIslamic,
+                      });
+                    }}
+                  />
+                </>
+              )}
 
               {isVintageTemplateCode(template?.code) && (
                 <VintageColorCustomizer

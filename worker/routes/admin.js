@@ -16,6 +16,7 @@ import {
 } from '../lib/demoLinks.js';
 import { allTemplates, canonicalTemplateCode, demoTemplates, findActiveSlugConflict, hasRealSupabaseConfig } from '../lib/repositories.js';
 import { extractVintageColorsFromPayload } from '../../src/lib/vintageThemeColors.js';
+import { extractThemeColorsForPersistence } from '../../src/lib/islamicThemeConfig.js';
 import {
   deleteTemplateGalleryPhoto,
   deleteTemplateMusic,
@@ -3065,7 +3066,9 @@ admin.put('/admin/templates/:templateCode/editor-demo', async (c) => {
       : [],
   };
 
-  const themeColors = extractVintageColorsFromPayload(invitation);
+  const themeColors =
+    extractThemeColorsForPersistence(invitation, templateCode) ||
+    extractVintageColorsFromPayload(invitation);
   if (themeColors) {
     cleanInvitation.theme_colors = themeColors;
   }
@@ -3899,6 +3902,7 @@ const PROTECTED_DEMO_JSON_KEYS = new Set([
   'template-demo-data/aurelia_grande.json',
   'template-demo-data/verdant_vow.json',
   'template-demo-data/vintage_classic.json',
+  'template-demo-data/sakinah_islami.json',
 ]);
 
 async function collectActiveR2Refs(env) {

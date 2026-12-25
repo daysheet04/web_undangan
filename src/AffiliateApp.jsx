@@ -955,7 +955,7 @@ function formatTrafficTargetMeta(item) {
   parts.push(item.page_type === 'template' ? 'Link Template' : 'Etalase /ref');
   if (item.target_type === 'whatsapp') parts.push('Kontak WA');
   else if (item.target_type === 'package_order') parts.push('Tombol Pilih/Order');
-  else if (item.target_type === 'template_preview' || item.target_type === 'direct_preview') parts.push('Preview Desain');
+  else if (item.target_type === 'template_preview' || item.target_type === 'direct_preview') parts.push('Lihat Template');
   else if (item.target_type === 'package_switch') parts.push('Cek Variasi Paket');
   else if (item.target_type === 'hero_cta') parts.push('CTA Hero');
   return parts.join(' · ');
@@ -1820,7 +1820,7 @@ function ReferralLinks({ catalog }) {
   return <section className="affiliate-links-page">
     <div className="affiliate-page-heading"><div><span>TAUTAN PERSONAL</span><h1>Link Referral</h1><p>Bagikan satu link etalase untuk seluruh produk pilihanmu, atau gunakan link khusus per template.</p></div><div className="affiliate-ref-code"><small>KODE REFERRAL</small><strong>{catalog.referral_code}</strong></div></div>
     <article className="affiliate-storefront-link"><div><small>LINK UTAMA AFFILIATE</small><h2>Semua Produk Pilihanmu</h2><p>Calon pelanggan akan melihat seluruh template dan paket yang sudah kamu aktifkan.</p><code>{catalog.storefront_url}</code></div><div className="affiliate-link-actions"><button type="button" onClick={() => copy('storefront', catalog.storefront_url)}>{copied === 'storefront' ? 'Tersalin ✓' : 'Salin link utama'}</button><a href={catalog.storefront_url} target="_blank" rel="noreferrer">Buka etalase ↗</a></div></article>
-    <div className="affiliate-link-subheading"><span>LINK PER TEMPLATE</span><p>Gunakan tautan ini apabila kamu ingin mempromosikan satu desain tertentu.</p></div>
+    <div className="affiliate-link-subheading"><span>LINK PER TEMPLATE</span><p>Gunakan tautan ini apabila kamu ingin mempromosikan satu template tertentu.</p></div>
     <div className="affiliate-link-list">{catalog.templates.map((template) => <article className={template.visible_products ? '' : 'is-disabled'} key={template.id}>
       <div className={`affiliate-template-glyph glyph-${template.code}`}><span>{template.name.slice(0, 1)}</span></div>
       <div className="affiliate-link-info"><small>{template.category}</small><h2>{template.name}</h2><p>{template.visible_products} produk ditampilkan</p><code>{template.referral_url}</code></div>

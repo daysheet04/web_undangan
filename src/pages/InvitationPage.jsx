@@ -15,6 +15,7 @@ import LunaraAzureTemplate from '../templates/LunaraAzureTemplate.jsx';
 const AureliaGrandeTemplate = lazy(() => import('../templates/AureliaGrandeTemplate.jsx'));
 const VerdantVowTemplate = lazy(() => import('../templates/VerdantVowExperience.jsx'));
 const VintageClassicTemplate = lazy(() => import('../templates/VintageClassicTemplate.jsx'));
+const SakinahIslamiTemplate = lazy(() => import('../templates/SakinahIslamiTemplate.jsx'));
 
 const A='/assets/images/templates/puspa-jawi/';
 function canonicalCode(c) {
@@ -24,6 +25,7 @@ function canonicalCode(c) {
   if (s === 'aurelia_grande' || s === 'aurelia-grande' || s === 'luxury_vibes' || s === 'luxury-vibes') return 'aurelia_grande';
   if (s === 'verdant_vow' || s === 'verdant-vow' || s === 'modern_javanese' || s === 'modern-javanese') return 'verdant_vow';
   if (s === 'vintage_classic' || s === 'vintage-classic' || s === 'classic_vintage' || s === 'classic-vintage' || s === 'vintage_editorial' || s === 'vintage-editorial' || s === 'the_heritage' || s === 'the-heritage') return 'vintage_classic';
+  if (s === 'sakinah_islami' || s === 'sakinah-islami' || s === 'noor_sakinah' || s === 'noor-sakinah' || s === 'islami' || s === 'islamic_royal' || s === 'islamic-royal' || s === 'islamic_heritage' || s === 'islamic-heritage') return 'sakinah_islami';
   return s;
 }
 
@@ -36,6 +38,7 @@ const TEMPLATE_RUNTIME={
   ,aurelia_grande:{title:'Aurelia Grande — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/aurelia-grande.css?v=20261110-cover-mobile-v1',script:'/assets/js/templates/aurelia-grande.js?v=20260928-1'}
   ,verdant_vow:{title:'Verdant Vow — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Italianno&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/verdant-vow.css?v=20261019-01',script:null}
   ,vintage_classic:{title:'Vintage Classic — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Courier+Prime:wght@400&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/vintage-classic.css?v=20261202-cover-atelier-v2',script:null}
+  ,sakinah_islami:{title:'Noor Sakinah — Daymoment',font:'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/sakinah-islami.css?v=20261214-islami-v8',script:null}
 };
 const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
@@ -97,6 +100,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
   useEffect(()=>{
     if(canonicalResolved==='verdant_vow') import('../templates/VerdantVowExperience.jsx');
     else if(canonicalResolved==='vintage_classic') import('../templates/VintageClassicTemplate.jsx');
+    else if(canonicalResolved==='sakinah_islami') import('../templates/SakinahIslamiTemplate.jsx');
   },[canonicalResolved]);
   const templateName = state.data?.invitation?.template_name || state.data?.template?.name || (activeCode === 'java_vibes' || activeCode === 'puspa_jawi' ? 'Java Vibes' : (runtime?.title ? runtime.title.replace(/\s*—\s*Daymoment.*$/, '') : 'Undangan Pernikahan'));
   useDocumentTitle(`${templateName} — Daymoment`);
@@ -106,8 +110,11 @@ export default function InvitationPage({slug,templateCode,preview=false}){
     const isJawi = activeCode==='java_vibes' || activeCode==='puspa_jawi';
     const isLunara = activeCode==='lunara_azure' || activeCode==='butterfly_blum' || activeCode==='butterfly_bloom';
     const isVintage = activeCode==='vintage_classic';
-    if(!isJawi && !isLunara && !isVintage)return undefined;
-    const hrefs = isVintage
+    const isIslamic = activeCode==='sakinah_islami';
+    if(!isJawi && !isLunara && !isVintage && !isIslamic)return undefined;
+    const hrefs = isIslamic
+      ? ['/assets/images/templates/sakinah-islami/mosque-palace-painted.webp','/assets/images/templates/sakinah-islami/wc-sky-cloud.webp','/assets/images/templates/sakinah-islami/fountain-moorish-animated.webp']
+      : isVintage
       ? ['/assets/images/templates/vintage-classic/orn-cover-oval-wreath.webp','/assets/images/templates/vintage-classic/orn-baroque-corner.webp','/assets/images/templates/vintage-classic/orn-hero-floral-corner.webp']
       : [isLunara
           ? `/assets/images/templates/lunara-azure/${window.matchMedia('(max-width: 900px)').matches?'lunara-opening-aurora-contour-v1-mobile-hd-v2.webp':'lunara-opening-aurora-contour-v1-hd-v2.webp'}`
@@ -210,7 +217,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
     guestSalutation = query.get('salutation') || demoInv.guest_salutation || guestSalutation;
   }
   else {invitation=preview?withFallbacks(state.data.invitation):state.data.invitation;media=state.data.media||[];giftAccounts=state.data.giftAccounts||[];const seen=new Set();greetings=[...submittedGreetings,...(state.data.greetings||[])].filter((item)=>item?.id&&!seen.has(item.id)&&seen.add(item.id));guestName=state.data.guestName||guestName;guestSalutation=state.data.guestSalutation||guestSalutation;}
-  const Template=activeCode==='vintage_classic'?VintageClassicTemplate:activeCode==='verdant_vow'?VerdantVowTemplate:activeCode==='aurelia_grande'?AureliaGrandeTemplate:activeCode==='lunara_azure'?LunaraAzureTemplate:PuspaJawi;
+  const Template=activeCode==='sakinah_islami'?SakinahIslamiTemplate:activeCode==='vintage_classic'?VintageClassicTemplate:activeCode==='verdant_vow'?VerdantVowTemplate:activeCode==='aurelia_grande'?AureliaGrandeTemplate:activeCode==='lunara_azure'?LunaraAzureTemplate:PuspaJawi;
   return <Suspense fallback={<InvitationLoading/>}><Template invitation={invitation} media={media} giftAccounts={giftAccounts} greetings={greetings} guestName={guestName} guestSalutation={guestSalutation} preview={preview} formToken={formToken} onFormTokenChange={setFormToken}/></Suspense>;
 }
 

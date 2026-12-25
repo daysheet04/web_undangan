@@ -9,6 +9,7 @@ const DEFAULT_COVERS = {
   aurelia_grande: '/assets/images/templates/aurelia-grande/grand-ballroom-stage.webp',
   verdant_vow: '/assets/images/templates/verdant-vow/cinematic/scene-01-grand-gate-v1.webp',
   vintage_classic: '/assets/images/templates/vintage-classic/demo-cover.webp',
+  sakinah_islami: '/assets/images/templates/sakinah-islami/demo-cover.webp',
 };
 
 export function defaultTemplateCover(code) {

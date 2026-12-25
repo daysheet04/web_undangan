@@ -272,9 +272,105 @@ export function getDefaultTemplateDemo(templateCode) {
         created_at: '2026-10-28T17:10:00.000Z',
       },
     ];
+  } else if (code.includes('sakinah') || code.includes('islam')) {
+    base.groom_full_name = 'Muhammad Yusuf Al-Fatih, S.T.';
+    base.groom_nickname = 'Yusuf';
+    base.groom_father = 'Bpk. H. Ibrahim Mansur';
+    base.groom_mother = 'Ibu Hj. Khadijah Rahmah';
+    base.bride_full_name = 'Aisyah Zahra, S.Ars.';
+    base.bride_nickname = 'Aisyah';
+    base.bride_father = 'Bpk. H. Abdullah Hasan';
+    base.bride_mother = 'Ibu Hj. Siti Aminah';
+    base.akad_date = '2026-12-20';
+    base.akad_start_time = '08:00';
+    base.akad_end_time = '10:00';
+    base.reception_date = '2026-12-20';
+    base.reception_start_time = '11:00';
+    base.reception_end_time = '14:00';
+    base.venue_name = 'Masjid Agung Al-Ikhlas & Aula Sakinah';
+    base.venue_address = 'Jl. Diponegoro No. 28, Citarum, Kota Bandung, Jawa Barat';
+    base.nearest_landmark = '200 meter dari Taman Lansia Bandung';
+    base.love_story = [
+      '2023 · Awal Ta’aruf\nPertemuan penuh adab melalui silaturahmi keluarga menjadi langkah awal kami saling mengenal dalam doa dan keyakinan.',
+      '2025 · Khitbah & Restu\nDengan penuh syukur dan restu kedua orang tua, kami mengikat niat baik menuju gerbang rumah tangga Islami.',
+      '2026 · Akad & Ibadah Terpanjang\nInsyaAllah kami melangkah menuju ikatan suci pernikahan untuk membangun keluarga sakinah, mawaddah, warahmah.',
+    ].join('\n\n');
+    base.instagram = 'aisyah.yusuf';
+    base.cover_image = '/assets/images/templates/sakinah-islami/demo-photo-couple.webp';
+    base.bride_photo = '/assets/images/templates/sakinah-islami/demo-photo-bride.webp';
+    base.groom_photo = '/assets/images/templates/sakinah-islami/demo-photo-groom.webp';
+    base.stage_photo = '/assets/images/templates/sakinah-islami/demo-cover.webp';
+    base.theme_colors = {
+      bg: '#F3F6F1',
+      surface: '#FCFDF9',
+      ink: '#153226',
+      accent: '#B38A3E',
+      ornament: '#1D4D3A',
+      photo_border: '#FDFBF5',
+      btn_bg: '#174432',
+      btn_text: '#FBF7EC',
+      islamic: {
+        photo_mode: 'illustration',
+        illustration_source: 'mannequin',
+        attire_style: 'melayu',
+        attire_color: '#1B4D3E',
+        attire_accent: '#D4AF5A',
+        attire_hijab: '#F6F1E4',
+        surah_preset: 'ar_rum_21',
+        custom_surah_name: '',
+        custom_surah_arabic: '',
+        custom_surah_text: '',
+      },
+    };
+    base.gift_accounts = [
+      { id: 'gift-1', provider: 'BSI', account_number: '7182 9401 22', account_name: 'Muhammad Yusuf Al-Fatih', label: 'Rekening Mempelai Pria' },
+      { id: 'gift-2', provider: 'BCA', account_number: '8420 1938 41', account_name: 'Aisyah Zahra', label: 'Rekening Mempelai Wanita' },
+    ];
+    base.greetings = [
+      {
+        id: 'greet-1',
+        guest_name: 'Keluarga Besar H. Ahmad',
+        attendance_status: 'attending',
+        message: 'Barakallahu laka wa baraka alaika wa jama’a bainakuma fii khoir. Semoga menjadi keluarga sakinah mawaddah warahmah.',
+        created_at: '2026-10-28T14:05:00.000Z',
+      },
+      {
+        id: 'greet-2',
+        guest_name: 'Ustadz Farhan & Istri',
+        attendance_status: 'attending',
+        message: 'MasyaAllah, selamat menempuh ibadah terpanjang Aisyah & Yusuf. Semoga Allah limpahkan keberkahan dunia akhirat.',
+        created_at: '2026-10-28T15:20:00.000Z',
+      },
+      {
+        id: 'greet-3',
+        guest_name: 'Zahra & Rekan Kajian',
+        attendance_status: 'attending',
+        message: 'Semoga lancar akad dan walimahnya, selalu rukun dan saling menguatkan dalam ketaatan.',
+        created_at: '2026-10-28T16:45:00.000Z',
+      },
+    ];
   }
 
-  const defaultVintageGallery = code.includes('vintage')
+  const defaultVintageGallery = code.includes('sakinah') || code.includes('islam')
+    ? {
+        essential: [
+          { id: 'is-g-1', file_path: '/assets/images/templates/sakinah-islami/demo-photo-couple.webp' },
+          { id: 'is-g-2', file_path: '/assets/images/templates/sakinah-islami/demo-cover.webp' },
+        ],
+        signature: [
+          { id: 'is-g-1', file_path: '/assets/images/templates/sakinah-islami/demo-photo-couple.webp' },
+          { id: 'is-g-2', file_path: '/assets/images/templates/sakinah-islami/demo-photo-bride.webp' },
+          { id: 'is-g-3', file_path: '/assets/images/templates/sakinah-islami/demo-photo-groom.webp' },
+        ],
+        prestige: [
+          { id: 'is-g-1', file_path: '/assets/images/templates/sakinah-islami/demo-photo-couple.webp' },
+          { id: 'is-g-2', file_path: '/assets/images/templates/sakinah-islami/demo-photo-bride.webp' },
+          { id: 'is-g-3', file_path: '/assets/images/templates/sakinah-islami/demo-photo-groom.webp' },
+          { id: 'is-g-4', file_path: '/assets/images/templates/sakinah-islami/demo-cover.webp' },
+          { id: 'is-g-5', file_path: '/assets/images/templates/sakinah-islami/demo-photo-couple.webp' },
+        ],
+      }
+    : code.includes('vintage')
     ? {
         essential: [
           { id: 'vc-g-1', file_path: '/assets/images/templates/vintage-classic/demo-gallery-1.webp' },

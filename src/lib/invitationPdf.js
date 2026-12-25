@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { extractVintageColorsFromPayload, hexToRgb } from './vintageThemeColors.js';
+import { extractIslamicColorsFromPayload } from './islamicThemeConfig.js';
 
 /* ==========================================================================
    THEME PALETTES & LUXURY WEDDING STATIONERY STYLES
@@ -96,6 +97,21 @@ export const THEMES = {
     capsuleBg: [45, 42, 38],        // Charcoal Capsule
     style: 'classic',
   },
+  sakinah_islami: {
+    key: 'sakinah_islami',
+    name: 'Noor Sakinah',
+    paper: [243, 246, 241],         // Ivory Mint Parchment
+    paperCard: [252, 253, 249],     // Silk Cream
+    ink: [21, 50, 38],              // Royal Emerald Ink
+    accent: [179, 138, 62],         // Antique Royal Gold
+    muted: [70, 91, 80],            // Soft Emerald Slate
+    gold: [179, 138, 62],           // Royal Gold
+    goldLight: [225, 212, 178],     // Pale Champagne Gold
+    border: [195, 176, 132],        // Fine Gold Border
+    sage: [130, 162, 142],          // Soft Raudhah Sage
+    capsuleBg: [23, 68, 50],        // Deep Emerald Capsule
+    style: 'classic',
+  },
 };
 
 function rgbArray(hex, fallback) {
@@ -114,6 +130,28 @@ function mixRgb(a, b, weightB = 0.5) {
 
 export function resolveTheme(templateCode, invitation = null) {
   const code = String(templateCode || '').toLowerCase().trim();
+  if (code.includes('sakinah') || code.includes('islam')) {
+    const custom = extractIslamicColorsFromPayload(invitation);
+    if (!custom) return THEMES.sakinah_islami;
+    const paper = rgbArray(custom.bg, '#F3F6F1');
+    const paperCard = rgbArray(custom.surface, '#FCFDF9');
+    const ink = rgbArray(custom.ink, '#153226');
+    const accent = rgbArray(custom.accent, '#B38A3E');
+    const ornament = rgbArray(custom.ornament, '#1D4D3A');
+    return {
+      ...THEMES.sakinah_islami,
+      paper,
+      paperCard,
+      ink,
+      accent,
+      muted: mixRgb(ink, paper, 0.36),
+      gold: accent,
+      goldLight: mixRgb(accent, paper, 0.58),
+      border: mixRgb(accent, paper, 0.44),
+      sage: mixRgb(ornament, paper, 0.48),
+      capsuleBg: ornament,
+    };
+  }
   if (code.includes('vintage') || code.includes('classic')) {
     const custom = extractVintageColorsFromPayload(invitation);
     if (!custom) return THEMES.vintage_classic;

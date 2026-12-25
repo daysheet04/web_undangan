@@ -28,6 +28,11 @@ const FALLBACK_HERO_TEMPLATES = [
     name: 'Vintage Classic',
     category: 'Vintage Editorial',
   },
+  {
+    code: 'sakinah_islami',
+    name: 'Noor Sakinah',
+    category: 'Islamic Royal',
+  },
 ];
 
 function HeroSlideItem({ slide, isActive, eager }) {
@@ -181,7 +186,7 @@ function HeroPhoneSlideshow({ templates = [], interval = 3500, viewLabel = 'Liha
           <a
             href={templatePreviewPath(currentSlide)}
             className="hero-phone-badge"
-            aria-label={`Lihat preview template ${currentSlide.name}`}
+            aria-label={`Lihat template ${currentSlide.name}`}
           >
             <div className="hero-phone-badge-text">
               <span className="hero-phone-badge-category">{currentSlide.category}</span>
