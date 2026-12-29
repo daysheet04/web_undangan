@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { mediaUrl } from '../lib/api.js';
 import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
@@ -405,7 +405,7 @@ export default function SakinahIslamiTemplate({
 
   // Wait until the camera has arrived at the venue before building the long page.
   // It stays mounted across return trips so form input and playback are preserved.
-  const prepareContent = useCallback(() => setContentReady(true), []);
+  const prepareContent = useCallback(() => startTransition(() => setContentReady(true)), []);
 
   const finishIntro = useCallback(() => {
     if (!coverOnly) setView('content');

@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import IslamicMannequin from './IslamicMannequin.jsx';
 import { IsStarDivider } from './IslamicIcons.jsx';
 import { RealFloralCluster } from './IslamicSwayingBotanicals.jsx';
@@ -47,7 +47,7 @@ const STACK_TILTS = [0, 3.2, -3.4, 2.2];
  * - Drag/swipe DOWNWARD or tap "Sebelumnya" to pull the previous photo back down onto the stack!
  * - Single tap on a photo opens full-screen Lightbox.
  */
-export default function IslamicStackedGallery({
+function IslamicStackedGallery({
   photos = [],
   coupleLabel = 'Aisyah & Yusuf',
   isNoPhotoMode = false,
@@ -71,90 +71,84 @@ export default function IslamicStackedGallery({
 
   const total = items.length;
   const [activeIndex, setActiveIndex] = useState(0);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0, dragging: false });
-  // 'up' when flinging top card upward; 'down' when pulling previous card down
   const [flingState, setFlingState] = useState(null);
   const pointerStartRef = useRef(null);
   const timerRef = useRef(null);
-
   const safeIndex = total ? activeIndex % total : 0;
 
-  const cycleNextUp = useCallback(() => {
-    if (total <= 1 || flingState) return;
-    setFlingState('up');
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      setActiveIndex((prev) => (prev + 1) % total);
-      setFlingState(null);
-    }, 430);
-  }, [total, flingState]);
-
-  const cyclePrevDown = useCallback(() => {
-    if (total <= 1 || flingState) return;
-    setFlingState('down');
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      setActiveIndex((prev) => (prev - 1 + total) % total);
-      setFlingState(null);
-    }, 430);
-  }, [total, flingState]);
+  useEffect(() => () => {
+    window.clearTimeout(timerRef.current);
+    cancelAnimationFrame(pointerStartRef.current?.frame);
+  }, []);
 
   if (!total) return null;
 
+  const cycle = (direction) => {
+    if (total <= 1 || timerRef.current || pointerStartRef.current) return;
+    const advance = () => setActiveIndex((prev) => (prev + direction + total) % total);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      advance();
+      return;
+    }
+    // The previous card can return immediately. Only the departing card
+    // needs to finish its upward transition before going to the back.
+    if (direction < 0) advance();
+    setFlingState(direction === 1 ? 'up' : 'down');
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      if (direction > 0) advance();
+      setFlingState(null);
+    }, 430);
+  };
+
   const handlePointerDown = (e) => {
-    if (flingState) return;
-    if (e.button !== undefined && e.button !== 0) return;
+    if (timerRef.current || pointerStartRef.current || !e.isPrimary || e.button !== 0) return;
+    const card = e.currentTarget.querySelector('.is-top-card');
     pointerStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      pointerId: e.pointerId,
-      moved: false,
+      x: e.clientX, y: e.clientY, pointerId: e.pointerId,
+      card, origin: card.style.transform, moved: false, frame: 0,
     };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
+  // Only the front card follows the pointer. Keep React out of the drag loop.
   const handlePointerMove = (e) => {
-    const start = pointerStartRef.current;
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) start.moved = true;
-    if (!start.moved) return;
-    setDragOffset({
-      x: Math.max(-70, Math.min(70, dx * 0.35)),
-      y: Math.max(-220, Math.min(140, dy)),
-      dragging: true,
+    const drag = pointerStartRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= 6) return;
+      drag.moved = true;
+      e.currentTarget.classList.add('is-dragging');
+    }
+    drag.dx = Math.max(-70, Math.min(70, dx * 0.35));
+    drag.dy = Math.max(-220, Math.min(140, dy));
+    if (drag.frame) return;
+    drag.frame = requestAnimationFrame(() => {
+      drag.frame = 0;
+      const rotation = drag.dx * 0.08 + Math.min(0, drag.dy) * 0.022;
+      drag.card.style.transform = `translate3d(${drag.dx}px, ${drag.dy}px, 20px) rotate(${rotation}deg)`;
     });
   };
 
   const handlePointerEnd = (e) => {
-    const start = pointerStartRef.current;
-    if (!start) return;
+    const drag = pointerStartRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     pointerStartRef.current = null;
-    try {
-      e.currentTarget.releasePointerCapture?.(start.pointerId);
-    } catch {}
-
-    const dy = e.clientY - start.y;
-    const dx = e.clientX - start.x;
-    const wasTap = !start.moved && Math.abs(dx) < 8 && Math.abs(dy) < 8;
-
-    setDragOffset({ x: 0, y: 0, dragging: false });
-
-    if (wasTap) {
+    cancelAnimationFrame(drag.frame);
+    e.currentTarget.classList.remove('is-dragging');
+    drag.card.style.transform = drag.origin;
+    if (e.type !== 'pointerup') return;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(e.clientX - drag.x) < 8 && Math.abs(dy) < 8) {
       const topItem = items[safeIndex];
-      if (topItem?.kind === 'photo') {
-        onOpenLightbox?.(topItem.photoIndex);
-      } else if (total > 1) {
-        cycleNextUp();
-      }
-      return;
-    }
-
-    if (dy < -36 && total > 1) {
-      cycleNextUp();
-    } else if (dy > 44 && total > 1) {
-      cyclePrevDown();
+      if (topItem.kind === 'photo') onOpenLightbox?.(topItem.photoIndex);
+      else cycle(1);
+    } else if (dy < -36) {
+      cycle(1);
+    } else if (dy > 44) {
+      cycle(-1);
     }
   };
 
@@ -165,6 +159,8 @@ export default function IslamicStackedGallery({
     const itemIdx = (safeIndex + depth) % total;
     stackLayers.push({ depth, itemIdx, item: items[itemIdx] });
   }
+  // Depth is controlled by z-index. Keep the DOM order stable across swipes.
+  stackLayers.sort((a, b) => a.itemIdx - b.itemIdx);
 
   return (
     <div
@@ -189,14 +185,12 @@ export default function IslamicStackedGallery({
         />
 
         <div
-          className={`is-stack-deck${dragOffset.dragging ? ' is-dragging' : ''}${flingState ? ` is-flinging-${flingState}` : ''}`}
+          className="is-stack-deck"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
-          onPointerCancel={() => {
-            pointerStartRef.current = null;
-            setDragOffset({ x: 0, y: 0, dragging: false });
-          }}
+          onPointerCancel={handlePointerEnd}
+          onLostPointerCapture={handlePointerEnd}
         >
           {stackLayers.map(({ depth, itemIdx, item }) => {
             const isTop = depth === 0;
@@ -212,23 +206,20 @@ export default function IslamicStackedGallery({
             if (isTop && flingState === 'up') {
               transformStyle = 'translate3d(-10px, -122%, 40px) rotate(-6deg) scale(0.93)';
               opacityStyle = 0;
-            } else if (isTop && flingState === 'down') {
-              transformStyle = 'translate3d(8px, 18px, 10px) rotate(2deg) scale(0.96)';
-            } else if (isTop && dragOffset.dragging) {
-              const rot = dragOffset.x * 0.08 + (dragOffset.y < 0 ? dragOffset.y * 0.022 : 0);
-              transformStyle = `translate3d(${dragOffset.x.toFixed(1)}px, ${dragOffset.y.toFixed(1)}px, 20px) rotate(${rot.toFixed(2)}deg)`;
             } else {
               transformStyle = `translate3d(0, ${baseY}px, ${-effectiveDepth * 20}px) rotate(${baseTilt}deg) scale(${baseScale})`;
             }
 
             return (
               <article
-                key={`stack-card-${itemIdx}-${depth}`}
+                key={itemIdx}
                 className={`is-stack-card${isTop ? ' is-top-card' : ''}`}
                 style={{
                   zIndex: 20 - depth,
                   transform: transformStyle,
                   opacity: opacityStyle,
+                  // Recycle the outgoing card behind the stack without flying it back.
+                  transition: !flingState && depth === visibleDepth - 1 ? 'none' : undefined,
                 }}
                 aria-hidden={!isTop}
               >
@@ -292,7 +283,7 @@ export default function IslamicStackedGallery({
           <button
             type="button"
             className="is-stack-ctrl-btn"
-            onClick={cyclePrevDown}
+            onClick={() => cycle(-1)}
             disabled={Boolean(flingState)}
             aria-label="Tarik foto sebelumnya"
           >
@@ -304,7 +295,7 @@ export default function IslamicStackedGallery({
           <button
             type="button"
             className="is-stack-ctrl-btn is-primary"
-            onClick={cycleNextUp}
+            onClick={() => cycle(1)}
             disabled={Boolean(flingState)}
             aria-label="Geser foto ke atas untuk melihat foto berikutnya"
           >
@@ -321,3 +312,5 @@ export default function IslamicStackedGallery({
     </div>
   );
 }
+
+export default React.memo(IslamicStackedGallery);
