@@ -1,6 +1,5 @@
 import {PerspectiveCamera,Matrix4,Frustum,Box3,Vector3} from './three.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
-const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
 // Integrate a smooth speed ramp at each end and cruise at constant speed
 // through the arches. Applying another ease to the middle caused a surge.
 function corridorProgress(t,entry){
@@ -21,7 +20,7 @@ function buildRoute({old,to,rooms,files,descriptions}){
  const front=Math.min(old,to),back=Math.max(old,to),entry=front<0
  const stage=rooms[0].parentNode
  const route=document.createElement('div');route.className='route';route.inert=true
- const W=stage.clientWidth,H=stage.clientHeight,F=1.1
+ const W=stage.clientWidth,H=stage.clientHeight,F=1.1,length=4.22
  const camera=new PerspectiveCamera(2*Math.atan(.5/F)*180/Math.PI,1,.01,20)
  const surfaces=[]
  function plane(cls,x,y,z,w,h,floor=false){
@@ -37,7 +36,13 @@ function buildRoute({old,to,rooms,files,descriptions}){
   // On axis the view fits inside the opening before we reach its plane.
   // Skip the oversized, fully offscreen arch and lamp layers at that point.
   const clearance=cls==='gate' ? .50 : cls==='lamp-pair' ? .36 : .015
-  const surface={el,model,z,bounds,clearance}
+  // On the return trip an arch would first appear very close to the lens.
+  // Keep corridor layers in paint order at their forward starting scale
+  // offscreen, so the browser doesn't cache a magnified tile pattern.
+  const corridor=cls==='gate'||cls==='lamp-pair'
+  const scale=F/(F+length-z)
+  const offscreen=corridor ? 'translateX(-400%) scale('+(w*scale)+','+(h*scale)+')' : null
+  const surface={el,model,z,bounds,clearance,offscreen}
   surfaces.push(surface)
   return surface
  }
@@ -76,18 +81,21 @@ function buildRoute({old,to,rooms,files,descriptions}){
   const pair=plane('lamp-pair',0,.315,z+.11,.684,.39)
   pair.el.innerHTML='<div class="lamp"></div><div class="lamp"></div>'
  }
- if(!entry)bay(front,offset,4.22)
+ if(!entry)bay(front,offset,length)
  const view=new Matrix4(),m=new Matrix4(),frustum=new Frustum()
  const css=new Array(16).fill(0)
  css[10]=1
  stage.append(route)
  function draw(t){
+  // Avoid subpixel perspective at rest when returning to the flat room.
+  if(t<.004)t=0
+  if(t>.996)t=1
   // Complete the lateral turn before passing the first lamp. The quintic
   // curve joins the straight corridor with zero speed and acceleration in X.
   const u=clamp(t/.42)
   const turn=u*u*u*(10+u*(6*u-15))
   const x=offset*(1-turn)
-  const z=F+4.22*(1-corridorProgress(t,entry))
+  const z=F+length*(1-corridorProgress(t,entry))
   // Keep the horizon level and the destination centered down the hall.
   camera.position.set(x,0,z)
   camera.rotation.set(0,Math.atan2(x,z)*turn,0)
@@ -97,8 +105,12 @@ function buildRoute({old,to,rooms,files,descriptions}){
   camera.updateMatrixWorld()
   view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   frustum.setFromProjectionMatrix(view)
-  for(const {el,model,z,bounds,clearance} of surfaces){
+  for(const {el,model,z,bounds,clearance,offscreen} of surfaces){
    const hidden=bounds!==null&&(camera.position.z<=z+(Math.abs(x)<.04?clearance:.015)||!frustum.intersectsBox(bounds))
+   if(offscreen&&(hidden||t===1)){
+    el.style.transform=offscreen
+    continue
+   }
    if(el.hidden!==hidden)el.hidden=hidden
    if(hidden)continue
    const e=m.multiplyMatrices(view,model).elements
@@ -133,19 +145,17 @@ export async function walk({old,to,rooms,pic,info,arrive,files,descriptions,prep
   prepared=null
  }
  const route=prepared||buildRoute({old,to,rooms,files,descriptions})
- route.element.style.visibility=''
- // Blend the projected scene over the matching still for the first and last
- // few frames. High-DPI browsers can rasterize the two layers differently.
- const blendMs=112
- route.element.style.opacity=old<0?'1':'0'
- info.inert=true
- let leaving=old>=0,landed=false
  const {draw}=route
  const duration=old<0?3150:2880
  // Start at the exact resting pose. A delayed frame (or a background tab)
  // must not skip a stretch of the gallery to catch up with wall time.
  const forward=to>old
  draw(forward?0:1)
+ // The route already contains the photos and captions. Hand off the whole
+ // scene in one paint, never blend moving text over a stationary copy.
+ if(old>=0)rooms[old].style.opacity=0
+ pic.hidden=info.hidden=true
+ route.element.style.visibility=''
  await new Promise(done=>{
   let previous,step,elapsed=0
   function frame(now){
@@ -159,24 +169,12 @@ export async function walk({old,to,rooms,pic,info,arrive,files,descriptions,prep
    }
    previous=now
    const t=clamp(elapsed/duration)
-   if(!landed && elapsed>=duration-blendMs){
-    if(old>=0)rooms[old].style.opacity=0
-    rooms[to].style.opacity=1
-    arrive()
-    landed=true
-   }
-   if(landed)route.element.style.opacity=smooth((duration-elapsed)/blendMs)
-   else if(leaving && elapsed<blendMs)route.element.style.opacity=smooth(elapsed/blendMs)
-   else if(leaving){
-    leaving=false
-    route.element.style.opacity='1'
-    pic.hidden=info.hidden=true
-   }
    draw(forward?t:1-t)
    if(t<1)requestAnimationFrame(frame);else done()
   }
   requestAnimationFrame(frame)
  })
  route.remove()
- info.inert=false
+ rooms[to].style.opacity=1
+ arrive()
 }

@@ -1,7 +1,7 @@
 import {normalize} from './data.js'
 
 const $ = selector => document.querySelector(selector)
-const pic = $('#photo'), img = pic.querySelector('img'), start = $('#start')
+const pic = $('#photo'), start = $('#start')
 const info = $('#details'), nav = $('nav'), cover = $('#cover'), next = $('#next')
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
 const rooms = Array.from({length:4}, () => {
@@ -21,7 +21,7 @@ const portraits = []
 // Three.js is only used for the camera matrices during room transitions.
 function prepareWalk() {
   if (!walkModule) {
-    walkModule = import('./walk.js?v=12').catch(() => null)
+    walkModule = import('./walk.js?v=13').catch(() => null)
   }
   return walkModule
 }
@@ -69,6 +69,7 @@ function prepareRoom(i) {
   if (i === 3 || portraits[i]?.getAttribute('src') === files[i]) return
   const image = new Image()
   portraits[i] = image
+  image.draggable = false
   image.src = files[i]
   image.decode?.().catch(() => {})
 }
@@ -79,8 +80,11 @@ function showRoom(to) {
   pic.hidden=to===3
   if (!pic.hidden) {
     prepareRoom(to)
-    img.alt=alts[to]
-    if (img.getAttribute('src') !== files[to]) img.src=files[to]
+    // Reuse this room's preloaded node. Changing src on a shared image can
+    // leave the previous portrait visible until the next one is decoded.
+    const image=portraits[to]
+    image.alt=alts[to]
+    if (pic.firstElementChild !== image) pic.replaceChildren(image)
   }
 }
 
@@ -110,6 +114,7 @@ window.noorV5 = (d,handlers) => {
     if (handlers.resumeAtVenue) {
       cover.hidden=true
       prepareRoom(3)
+      prepareRoom(2)
       rooms[3].style.opacity=1
       index=3
       showNavigation(index)
