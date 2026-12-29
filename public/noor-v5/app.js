@@ -21,7 +21,7 @@ const portraits = []
 // Three.js is only used for the camera matrices during room transitions.
 function prepareWalk() {
   if (!walkModule) {
-    walkModule = import('./walk.js?v=11').catch(() => null)
+    walkModule = import('./walk.js?v=12').catch(() => null)
   }
   return walkModule
 }

@@ -37,12 +37,13 @@ function buildRoute({old,to,rooms,files,descriptions}){
   // On axis the view fits inside the opening before we reach its plane.
   // Skip the oversized, fully offscreen arch and lamp layers at that point.
   const clearance=cls==='gate' ? .50 : cls==='lamp-pair' ? .36 : .015
-  surfaces.push({el,model,z,bounds,clearance})
-  return el
+  const surface={el,model,z,bounds,clearance}
+  surfaces.push(surface)
+  return surface
  }
  function bay(i,x,z){
   // A resting room spans exactly one camera bay, like the static background.
-  plane('room',x,0,z,1,1).style.backgroundImage=rooms[i].style.backgroundImage
+  plane('room',x,0,z,1,1).el.style.backgroundImage=rooms[i].style.backgroundImage
   // Separate mounting depths let the frame pass the lens ahead of the wall.
   if(i<3){
    const k=1-.19/F
@@ -52,21 +53,28 @@ function buildRoute({old,to,rooms,files,descriptions}){
    image.alt=''
    image.src=files[i]
    portrait.append(image)
-   plane('',x,0,z+.19,k,k).append(portrait)
+   plane('',x,0,z+.19,k,k).el.append(portrait)
   }
   const k=1-.09/F
-  plane('',x,0,z+.09,k,k).innerHTML='<div class="route-details '+(i===3?'last':'')+'">'+descriptions[i]+'</div>'
+  plane('',x,0,z+.09,k,k).el.innerHTML='<div class="route-details '+(i===3?'last':'')+'">'+descriptions[i]+'</div>'
  }
  const side=entry?0:back%2?1:-1,offset=side*1.23
  // Painted in far-to-near order. A tiled gallery connects adjacent bays.
  plane('gate',0,0,-.02,2.65,1.04)
  bay(back,0,0)
- plane('paving',0,-.5,.006,3.3,5.5,true)
+ // Project a window ending just below the viewport, never a floor crossing
+ // the camera plane. Slide the original texture inside it to keep tiles fixed
+ // in world space without rasterizing a new background at every step.
+ const floorLength=5.5,floorStart=.006
+ const paving=plane('paving',0,-.5,floorStart,3.3,floorLength,true)
+ const tiles=document.createElement('div')
+ tiles.className='tiles'
+ paving.el.append(tiles)
  for(const z of [1.44,2.83,4.2]){
   plane('gate',0,0,z,2.58,1)
   // Each pair shares one depth and transform, with the original 0.1-wide lamps.
   const pair=plane('lamp-pair',0,.315,z+.11,.684,.39)
-  pair.innerHTML='<div class="lamp"></div><div class="lamp"></div>'
+  pair.el.innerHTML='<div class="lamp"></div><div class="lamp"></div>'
  }
  if(!entry)bay(front,offset,4.22)
  const view=new Matrix4(),m=new Matrix4(),frustum=new Frustum()
@@ -83,20 +91,27 @@ function buildRoute({old,to,rooms,files,descriptions}){
   // Keep the horizon level and the destination centered down the hall.
   camera.position.set(x,0,z)
   camera.rotation.set(0,Math.atan2(x,z)*turn,0)
+  const floorOrigin=z-.8-floorLength
+  paving.model.elements[14]=floorOrigin
+  tiles.style.transform='translateY('+((floorStart-floorOrigin)/floorLength*100)+'%)'
   camera.updateMatrixWorld()
   view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   frustum.setFromProjectionMatrix(view)
   for(const {el,model,z,bounds,clearance} of surfaces){
-   const hidden=bounds!==null&&(camera.position.z<=z+(x===0?clearance:.015)||!frustum.intersectsBox(bounds))
+   const hidden=bounds!==null&&(camera.position.z<=z+(Math.abs(x)<.04?clearance:.015)||!frustum.intersectsBox(bounds))
    if(el.hidden!==hidden)el.hidden=hidden
    if(hidden)continue
    const e=m.multiplyMatrices(view,model).elements
+   // Equivalent homogeneous projection, with m44 exactly 1. A varying
+   // divisor makes Chrome switch raster scales even on a front-facing room.
+   // Divide directly so w/w stays 1 even when w * (1/w) would round down.
+   const divisor=e[15]>.01 ? e[15] : 1
    // Flat elements have no local Z, so only X, Y and translation vary.
    for(let i=0;i<16;i+=4){
     if(i===8)continue
-    css[i]=(e[i]+e[i+3])*W/2
-    css[i+1]=(e[i+3]-e[i+1])*H/2
-    css[i+3]=e[i+3]
+    css[i]=(e[i]+e[i+3])*W/2/divisor
+    css[i+1]=(e[i+3]-e[i+1])*H/2/divisor
+    css[i+3]=e[i+3]/divisor
    }
    el.style.transform='matrix3d('+css.join(',')+')'
   }
@@ -132,9 +147,16 @@ export async function walk({old,to,rooms,pic,info,arrive,files,descriptions,prep
  const forward=to>old
  draw(forward?0:1)
  await new Promise(done=>{
-  let previous,elapsed=0
+  let previous,step,elapsed=0
   function frame(now){
-   if(previous!==undefined)elapsed+=Math.min(now-previous,1000/30)
+   if(previous!==undefined && now>previous){
+    // Follow sustained refresh-rate changes, but don't double the distance
+    // on the first frame after a missed vsync or a texture upload.
+    const delta=Math.min(now-previous,1000/30)
+    step??=delta
+    step+=Math.max(-step*.25,Math.min(step*.25,delta-step))*.25
+    elapsed+=step
+   }
    previous=now
    const t=clamp(elapsed/duration)
    if(!landed && elapsed>=duration-blendMs){
