@@ -8,7 +8,7 @@ async function slide(el,entering){
 }
 
 // Keep the original content and audio mounted when the iframe closes.
-export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=false,src='/noor-v5/index.html?v=13'}){
+export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=false,src='/noor-v5/index.html?v=14'}){
  const frame=useRef(null)
  const leaving=useRef(false)
  const [ready,setReady]=useState(false)

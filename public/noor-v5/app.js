@@ -1,27 +1,30 @@
 import {normalize} from './data.js'
 
 const $ = selector => document.querySelector(selector)
-const pic = $('#photo'), start = $('#start')
-const info = $('#details'), nav = $('nav'), cover = $('#cover'), next = $('#next')
+const start = $('#start'), nav = $('nav'), cover = $('#cover'), next = $('#next')
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
-const rooms = Array.from({length:4}, () => {
-  const el = document.createElement('div')
-  el.className = 'room'
-  el.style.opacity = 0
+// Each room keeps its own wall, frame and text through every camera move.
+const rooms = Array.from({length:4}, (_,i) => {
+  const el = $('#bay').content.firstElementChild.cloneNode(true)
+  const portrait = el.querySelector('.portrait')
+  const details = el.querySelector('.route-details')
+  if (i===3) {
+    portrait.parentNode.hidden=true
+    details.classList.add('last')
+  }
   $('#rooms').append(el)
-  return el
+  return {el,wall:el.querySelector('.room'),portrait,details}
 })
 
 let files = [], alts = [], descriptions = [], callbacks = {}, loaded = false
 let index = -1, busy = false
 let coverReady, entrance
 let walkModule, closed = false
-const portraits = []
 
 // Three.js is only used for the camera matrices during room transitions.
 function prepareWalk() {
   if (!walkModule) {
-    walkModule = import('./walk.js?v=13').catch(() => null)
+    walkModule = import('./walk.js?v=14').catch(() => null)
   }
   return walkModule
 }
@@ -54,7 +57,7 @@ async function revealCover(thumbnail, returning) {
     cover.classList.add('entering')
     prepareWalk().then(camera => {
       if (camera && !busy && index === -1 && !closed) {
-        entrance = camera.prepareEntrance({rooms,files,descriptions})
+        entrance = camera.prepareEntrance({rooms})
       }
     })
   }
@@ -65,33 +68,45 @@ async function revealCover(thumbnail, returning) {
 function prepareRoom(i) {
   const room = rooms[i]
   if (!room) return
-  if (!room.style.backgroundImage) room.style.backgroundImage = 'url(room'+i+'.webp)'
-  if (i === 3 || portraits[i]?.getAttribute('src') === files[i]) return
-  const image = new Image()
-  portraits[i] = image
-  image.draggable = false
-  image.src = files[i]
-  image.decode?.().catch(() => {})
+  if (!room.wall.style.backgroundImage) {
+    const url='room'+i+'.webp'
+    room.wall.style.backgroundImage='url('+url+')'
+    // Hidden bays don't request CSS images until they enter the viewport.
+    decodeImage(url)?.catch(() => {})
+  }
+  if (room.description !== descriptions[i]) {
+    room.description = descriptions[i]
+    room.details.innerHTML = room.description
+  }
+  if (i===3) return
+  const image = room.portrait.firstElementChild
+  image.alt = alts[i]
+  if (image.getAttribute('src') !== files[i]) {
+    image.src = files[i]
+    image.decode?.().catch(() => {})
+  }
+}
+
+function hideRoom(i) {
+  rooms[i].el.hidden=true
+  rooms[i].portrait.removeAttribute('id')
+  rooms[i].details.removeAttribute('id')
 }
 
 function showRoom(to) {
+  prepareRoom(to)
+  if (index>=0 && index!==to) hideRoom(index)
+  const room=rooms[to]
+  room.portrait.id='photo'
+  room.details.id='details'
+  room.el.hidden=false
+  room.el.inert=false
   index=to
-  info.hidden=false;info.className=to===3?'last':'';info.innerHTML=descriptions[to]
-  pic.hidden=to===3
-  if (!pic.hidden) {
-    prepareRoom(to)
-    // Reuse this room's preloaded node. Changing src on a shared image can
-    // leave the previous portrait visible until the next one is decoded.
-    const image=portraits[to]
-    image.alt=alts[to]
-    if (pic.firstElementChild !== image) pic.replaceChildren(image)
-  }
 }
 
 function dispose() {
   closed = true
   entrance?.remove()
-  portraits.length = 0
 }
 addEventListener('pagehide', event => { if (!event.persisted) dispose() })
 
@@ -103,19 +118,15 @@ window.noorV5 = (d,handlers) => {
   $('header b').textContent=d.date||''
   $('footer em').textContent=d.salutation||'Kepada Yth.'
   $('footer strong').textContent=d.guest||'Bapak/Ibu/Saudara/i'
-  if (entrance && (entrance.file !== files[0] || entrance.title !== descriptions[0])) {
-    entrance.remove()
-    entrance = null
-  }
   coverReady ??= revealCover(d.coverOnly, handlers.resumeAtVenue)
   if (d.coverOnly) return
   if (!loaded) {
     loaded = true
     if (handlers.resumeAtVenue) {
       cover.hidden=true
+      if (!reduce) prepareWalk()
       prepareRoom(3)
       prepareRoom(2)
-      rooms[3].style.opacity=1
       index=3
       showNavigation(index)
     }
@@ -139,16 +150,12 @@ async function go(to){
  if(busy||to===index||to>3||to< -1)return
  busy=true
  const old=index
- if(!nav.hidden && !reduce){
-  nav.inert=true
-  nav.animate({opacity:0},{duration:130,easing:'ease-out'})
-   .finished.then(()=>{if(nav.inert)nav.hidden=true})
- }else nav.hidden=true
  if(to===-1){
+ nav.inert=true
  cover.hidden=false
  start.removeAttribute('aria-busy')
  await Promise.all([...document.querySelectorAll('.door')].map((d,i)=>animate(d,[{transform:'rotateY('+(i?92:-92)+'deg)'},{transform:'none'}],850)).concat(['header','footer'].map(s=>animate($(s),[{opacity:0},{opacity:1}],450,600))))
- rooms[old].style.opacity=0;info.hidden=pic.hidden=true;index=-1;busy=false;start.focus({preventScroll:true});return
+ hideRoom(old);index=-1;busy=false;start.focus({preventScroll:true});return
  }
  prepareRoom(to)
  if(old===-1){
@@ -159,22 +166,17 @@ async function go(to){
  const prepared=entrance
  entrance=null
  const move=async()=>{
-  if(camera)return camera.walk({old,to,rooms,pic,info,files,descriptions,arrive:()=>showRoom(to),prepared})
-  // With reduced motion or a missing camera module, crossfade without travel.
-  rooms[to].style.opacity=1
-  showRoom(to)
+  if(camera)return camera.walk({old,to,rooms,arrive:()=>showRoom(to),prepared,
+   onFrame:navigationFade(to)})
+  // With reduced motion or a missing camera module, fade the whole bay.
+  rooms[to].el.hidden=false
   if(old>=0){
-   const fade=(el,from,to)=>el.animate([{opacity:from},{opacity:to}],{
+   const entering=to>old
+   await rooms[Math.max(old,to)].el.animate(entering?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{
     duration:150,easing:'ease-out'
    }).finished
-   // Room nodes are painted in ascending order. Fade only the upper layer.
-   await Promise.all([
-    to>old?fade(rooms[to],0,1):fade(rooms[old],1,0),
-    fade(info,0,1),
-    !pic.hidden&&fade(pic,0,1)
-   ])
-   rooms[old].style.opacity=0
   }
+  showRoom(to)
  }
  if(old===-1){
  await Promise.all([move(),...[...document.querySelectorAll('.door')].map((d,i)=>animate(d,[{transform:'none'},{transform:'rotateY('+(i?100:-100)+'deg)'}],1360,220).then(()=>d.style.visibility='hidden'))])
@@ -185,12 +187,36 @@ async function go(to){
  prepareRoom(to+(to>old?1:-1))
  showNavigation(to)
 }
-function showNavigation(to){
+function navigationLabel(to){
  $('#count').textContent='0'+(to+1)+' / 04'
- next.textContent='›';next.setAttribute('aria-label',to===3?'Lanjut ke undangan':'Selanjutnya')
+ next.setAttribute('aria-label',to===3?'Lanjut ke undangan':'Selanjutnya')
+}
+// Use the camera clock for both fades, so a slow frame or a quick reversal
+// cannot restart a separate animation. Change the number only while invisible.
+function navigationFade(to){
+ const initial=Number(getComputedStyle(nav).opacity)
+ const fadeMs=360
+ let changed=false
+ nav.inert=true
+ nav.classList.add('travelling')
+ return (elapsed,duration)=>{
+  const remaining=duration-elapsed
+  if(!changed && elapsed>=fadeMs){
+   navigationLabel(to)
+   changed=true
+  }
+  if(elapsed<fadeMs || remaining<fadeMs){
+   const u=Math.min(elapsed,remaining)/fadeMs
+   const ease=u*u*(3-2*u)
+   nav.style.opacity=elapsed<fadeMs ? initial*(1-ease) : 1-ease
+  }else if(nav.style.opacity!=='0')nav.style.opacity=0
+ }
+}
+function showNavigation(to){
+ if(!nav.classList.contains('travelling'))navigationLabel(to)
  nav.inert=false
- nav.hidden=false
- if(!reduce)nav.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-in-out'})
+ nav.style.removeProperty('opacity')
+ nav.classList.remove('travelling')
  busy=false
  // Paint the venue and its controls before React prepares the long invitation.
  if(to===3)requestAnimationFrame(()=>{
