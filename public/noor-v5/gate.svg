@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1300 0 2600 1600" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="stone"><stop stop-color="#b09378"/><stop offset=".07" stop-color="#e0cdb2"/><stop offset=".25" stop-color="#fff2d5"/><stop offset=".4" stop-color="#fff9ea"/><stop offset=".68" stop-color="#ebdfcb"/><stop offset=".95" stop-color="#cdbba3"/><stop offset="1" stop-color="#dec39b"/></linearGradient>
+ <linearGradient id="gold"><stop stop-color="#ae916d"/><stop offset=".18" stop-color="#e0af60"/><stop offset=".32" stop-color="#ffeb99"/><stop offset=".5" stop-color="#ddc69d"/><stop offset=".7" stop-color="#b69e7c"/><stop offset=".94" stop-color="#ddba67"/><stop offset="1" stop-color="#ad9473"/></linearGradient>
+ <pattern id="tile" width="48" height="48" patternUnits="userSpaceOnUse">
+ <path fill="#b8cdc3" d="M0 0H48V48H0Z"/><path fill="none" stroke="#fdf6e6" stroke-width="1.7" d="M24 0L48 24 24 48 0 24ZM7 7H41V41H7Z"/><path fill="#faf2df" d="M24 11L28 20 37 24 28 28 24 37 20 28 11 24 20 20Z"/></pattern>
+ <g id="capital">
+ <path d="M-116 0H116V35Q80 50 75 130H-75Q-80 50-116 35Z" fill="url(#stone)" stroke="#9a7740" stroke-width="3"/>
+ <path fill="url(#tile)" d="M-105 23H105L84 70H-84Z"/>
+ <path d="M-119 0H119V14H-119ZM-87 70H87V80H-87ZM-83 113H83V130H-83Z" fill="url(#gold)"/>
+ </g>
+</defs>
+<path fill="url(#tile)" stroke="#d0b892" stroke-width="20" d="M-1310 1610V-10H1310V1610H505V628Q505 295 0 102Q-505 295-505 628V1610Z"/>
+<g id="half">
+<path d="M0 103Q505 295 505 628" fill="none" stroke="#fff6e3" stroke-width="12"/>
+<path d="M-4 54Q550 262 550 628" fill="none" stroke="#e8d7bb" stroke-width="8"/>
+<path d="M0 121Q485 312 485 628" fill="none" stroke="#bca17c" stroke-width="18"/>
+<path d="M0 132Q473 320 473 628" fill="none" stroke="#ffe4ad" stroke-width="6"/>
+<g transform="translate(547)">
+<rect x="-75" y="530" width="150" height="1070" fill="url(#stone)"/>
+<path d="M-61 640V1600M-43 640V1600M42 640V1600M61 640V1600" stroke="#a47b46" opacity=".42" stroke-width="3"/>
+<use href="#capital" y="527"/>
+<use href="#capital" transform="translate(0 1505) scale(1 -1)"/>
+<path d="M-110 1510H110V1600H-110Z" fill="url(#stone)"/>
+</g></g>
+<use href="#half"/><use href="#half" transform="scale(-1 1)"/>
+</svg>

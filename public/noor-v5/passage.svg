@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-300 0 600 1600" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="stone"><stop stop-color="#8b6847"/><stop offset=".07" stop-color="#ceb48a"/><stop offset=".25" stop-color="#fff2d5"/><stop offset=".4" stop-color="#fff9ea"/><stop offset=".68" stop-color="#e3cba2"/><stop offset=".95" stop-color="#af875c"/><stop offset="1" stop-color="#dec39b"/></linearGradient>
+ <linearGradient id="gold"><stop stop-color="#805224"/><stop offset=".18" stop-color="#e0af60"/><stop offset=".32" stop-color="#ffeb99"/><stop offset=".5" stop-color="#d9a451"/><stop offset=".7" stop-color="#94622e"/><stop offset=".94" stop-color="#ddba67"/><stop offset="1" stop-color="#8b5221"/></linearGradient>
+ <pattern id="tile" width="48" height="48" patternUnits="userSpaceOnUse">
+ <path fill="#12433c" d="M0 0H48V48H0Z"/><path fill="none" stroke="#d2b87d" stroke-width="1.7" d="M24 0L48 24 24 48 0 24ZM7 7H41V41H7Z"/><path fill="#cbab63" d="M24 11L28 20 37 24 28 28 24 37 20 28 11 24 20 20Z"/></pattern>
+ <g id="capital">
+ <path d="M-116 0H116V35Q80 50 75 130H-75Q-80 50-116 35Z" fill="url(#stone)" stroke="#9a7740" stroke-width="3"/>
+ <path fill="url(#tile)" d="M-105 23H105L84 70H-84Z"/>
+ <path d="M-119 0H119V14H-119ZM-87 70H87V80H-87ZM-83 113H83V130H-83Z" fill="url(#gold)"/>
+ </g>
+</defs>
+<path d="M-300 0H300V175Q108 270 103 560H-103Q-108 270-300 175Z" fill="url(#tile)" stroke="#bd914c" stroke-width="18"/>
+<path d="M-300 140Q-85 245-75 560M300 140Q85 245 75 560" fill="none" stroke="#ffdf9b" stroke-width="5"/>
+<rect x="-75" y="530" width="150" height="1070" fill="url(#stone)"/>
+<path d="M-61 640V1600M-43 640V1600M42 640V1600M61 640V1600" stroke="#a47b46" opacity=".42" stroke-width="3"/>
+<use href="#capital" y="527"/>
+<use href="#capital" transform="translate(0 1505) scale(1 -1)"/>
+<path d="M-110 1510H110V1600H-110Z" fill="url(#stone)"/>
+</svg>

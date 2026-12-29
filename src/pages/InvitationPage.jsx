@@ -38,7 +38,7 @@ const TEMPLATE_RUNTIME={
   ,aurelia_grande:{title:'Aurelia Grande — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/aurelia-grande.css?v=20261110-cover-mobile-v1',script:'/assets/js/templates/aurelia-grande.js?v=20260928-1'}
   ,verdant_vow:{title:'Verdant Vow — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Italianno&family=Manrope:wght@400;500;600;700&display=swap',css:'/assets/css/templates/verdant-vow.css?v=20261019-01',script:null}
   ,vintage_classic:{title:'Vintage Classic — Daymoment',font:'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Courier+Prime:wght@400&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/vintage-classic.css?v=20261202-cover-atelier-v2',script:null}
-  ,sakinah_islami:{title:'Noor Sakinah — Daymoment',font:'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/sakinah-islami.css?v=20261214-islami-v8',script:null}
+  ,sakinah_islami:{title:'Noor Sakinah — Daymoment',font:'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Josefin+Sans:wght@400;500;600;700&family=Pinyon+Script&display=swap',css:'/assets/css/templates/sakinah-islami.css?v=20261229-islami-intro-v3',script:null}
 };
 const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
@@ -104,17 +104,16 @@ export default function InvitationPage({slug,templateCode,preview=false}){
   },[canonicalResolved]);
   const templateName = state.data?.invitation?.template_name || state.data?.template?.name || (activeCode === 'java_vibes' || activeCode === 'puspa_jawi' ? 'Java Vibes' : (runtime?.title ? runtime.title.replace(/\s*—\s*Daymoment.*$/, '') : 'Undangan Pernikahan'));
   useDocumentTitle(`${templateName} — Daymoment`);
-  useHeadLinks(runtime?[runtime.font]:[]);
-  const templateStylesReady=useHeadLinks(runtime?['/assets/css/templates/base.css?v=20261121-embed-noscrollbar',runtime.css,'/assets/css/templates/daymoment-shared.css?v=20261023-1','/assets/css/templates/mobile-template-fixes.css?v=20261024-2','/assets/css/invitation-blocked.css?v=20261023-1']:[]);
+  // The V5 thumbnail uses only its iframe's own styles and local fonts.
+  const noorThumbnail = activeCode === 'sakinah_islami' && preview && isCoverOnly;
+  useHeadLinks(runtime && !noorThumbnail ? [runtime.font] : []);
+  const templateStylesReady=useHeadLinks(runtime && !noorThumbnail ?['/assets/css/templates/base.css?v=20261121-embed-noscrollbar',runtime.css,'/assets/css/templates/daymoment-shared.css?v=20261023-1','/assets/css/templates/mobile-template-fixes.css?v=20261024-2','/assets/css/invitation-blocked.css?v=20261023-1']:[]);
   useEffect(()=>{
     const isJawi = activeCode==='java_vibes' || activeCode==='puspa_jawi';
     const isLunara = activeCode==='lunara_azure' || activeCode==='butterfly_blum' || activeCode==='butterfly_bloom';
     const isVintage = activeCode==='vintage_classic';
-    const isIslamic = activeCode==='sakinah_islami';
-    if(!isJawi && !isLunara && !isVintage && !isIslamic)return undefined;
-    const hrefs = isIslamic
-      ? ['/assets/images/templates/sakinah-islami/mosque-palace-painted.webp','/assets/images/templates/sakinah-islami/wc-sky-cloud.webp','/assets/images/templates/sakinah-islami/fountain-moorish-animated.webp']
-      : isVintage
+    if(!isJawi && !isLunara && !isVintage)return undefined;
+    const hrefs = isVintage
       ? ['/assets/images/templates/vintage-classic/orn-cover-oval-wreath.webp','/assets/images/templates/vintage-classic/orn-baroque-corner.webp','/assets/images/templates/vintage-classic/orn-hero-floral-corner.webp']
       : [isLunara
           ? `/assets/images/templates/lunara-azure/${window.matchMedia('(max-width: 900px)').matches?'lunara-opening-aurora-contour-v1-mobile-hd-v2.webp':'lunara-opening-aurora-contour-v1-hd-v2.webp'}`
@@ -129,6 +128,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
   },[activeCode,resolvedCode]);
   useEffect(() => {
     if(activeCode==='java_vibes' || activeCode==='puspa_jawi' || activeCode==='lunara_azure' || activeCode==='butterfly_blum' || activeCode==='butterfly_bloom')return undefined;
+    if(activeCode==='sakinah_islami')return; // Noor resolves photo permissions before loading images.
     const coverPath=state.data?.invitation?.cover_image;
     const resolvedCover = coverPath
       ? mediaUrl(coverPath)
@@ -218,7 +218,7 @@ export default function InvitationPage({slug,templateCode,preview=false}){
   }
   else {invitation=preview?withFallbacks(state.data.invitation):state.data.invitation;media=state.data.media||[];giftAccounts=state.data.giftAccounts||[];const seen=new Set();greetings=[...submittedGreetings,...(state.data.greetings||[])].filter((item)=>item?.id&&!seen.has(item.id)&&seen.add(item.id));guestName=state.data.guestName||guestName;guestSalutation=state.data.guestSalutation||guestSalutation;}
   const Template=activeCode==='sakinah_islami'?SakinahIslamiTemplate:activeCode==='vintage_classic'?VintageClassicTemplate:activeCode==='verdant_vow'?VerdantVowTemplate:activeCode==='aurelia_grande'?AureliaGrandeTemplate:activeCode==='lunara_azure'?LunaraAzureTemplate:PuspaJawi;
-  return <Suspense fallback={<InvitationLoading/>}><Template invitation={invitation} media={media} giftAccounts={giftAccounts} greetings={greetings} guestName={guestName} guestSalutation={guestSalutation} preview={preview} formToken={formToken} onFormTokenChange={setFormToken}/></Suspense>;
+  return <Suspense fallback={<InvitationLoading/>}><Template coverOnly={preview && isCoverOnly} invitation={invitation} media={media} giftAccounts={giftAccounts} greetings={greetings} guestName={guestName} guestSalutation={guestSalutation} preview={preview} formToken={formToken} onFormTokenChange={setFormToken}/></Suspense>;
 }
 
 function InvitationDeactivatedScreen({ error, isExpired = false }) {

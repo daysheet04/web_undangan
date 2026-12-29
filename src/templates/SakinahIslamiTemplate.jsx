@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { mediaUrl } from '../lib/api.js';
 import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
 import {
@@ -23,10 +24,11 @@ import {
 import {
   AnimatedCourtyardFountain,
   DriftingSkyCloud,
-  HangingFanoosLantern,
   IslamicGuestbookEmblem,
   RealFloralCluster,
 } from './sakinah-islami/IslamicSwayingBotanicals.jsx';
+import NoorIntroV5 from './sakinah-islami/NoorIntroV5.jsx';
+import { buildNoorIntroData, normalizeNoorInvitationData } from './sakinah-islami/noorData.js';
 
 const ASSET_BASE = '/assets/images/templates/sakinah-islami/';
 
@@ -89,93 +91,6 @@ function buildCalendarUrl(live, eventDate, eventTime) {
   const title = `Walimatul 'Ursy ${live.bride_nickname || 'Aisyah'} & ${live.groom_nickname || 'Yusuf'}`;
   const location = [live.venue_name, live.venue_address].filter(Boolean).join(', ');
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${cleanDate}T${cleanTime}00/${cleanDate}T${cleanTime}00&location=${encodeURIComponent(location)}`;
-}
-
-/**
- * SVG Outer Royal Velvet Drapery Curtain (Ordeng Kedua — Ketutup Sebagian Aja, diikat tali tassel emas!)
- */
-function OuterPartialDrape({ side = 'left' }) {
-  const isRight = side === 'right';
-  return (
-    <div className={`is-drape-outer is-drape-outer-${side}`} aria-hidden="true">
-      <svg
-        viewBox="0 0 260 900"
-        preserveAspectRatio="none"
-        className="is-drape-outer-svg"
-        style={isRight ? { transform: 'scaleX(-1)' } : undefined}
-      >
-        <defs>
-          <linearGradient id={`velvet-${side}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--is-curtain-deep)" />
-            <stop offset="22%" stopColor="var(--is-curtain-main)" />
-            <stop offset="44%" stopColor="var(--is-curtain-deep)" />
-            <stop offset="68%" stopColor="var(--is-curtain-main)" />
-            <stop offset="88%" stopColor="var(--is-curtain-deep)" />
-            <stop offset="100%" stopColor="#091D15" />
-          </linearGradient>
-          <linearGradient id={`gold-trim-${side}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F5DC93" />
-            <stop offset="50%" stopColor="#C89B42" />
-            <stop offset="100%" stopColor="#9A7125" />
-          </linearGradient>
-        </defs>
-
-        {/* Sculpted velvet drape gathered inward at waist (y=520) then flaring softly to floor */}
-        <path
-          d="M0 0 H245 C235 170 198 355 128 515 C168 655 196 785 212 900 H0 Z"
-          fill={`url(#velvet-${side})`}
-        />
-        {/* Realistic cylindrical velvet cloth fold highlights & shadow pleats */}
-        <path d="M36 0 C34 200 28 380 24 515 C30 660 36 790 42 900" stroke="rgba(255,255,255,0.09)" strokeWidth="14" fill="none" />
-        <path d="M88 0 C82 190 66 365 54 515 C68 660 80 785 92 900" stroke="rgba(0,0,0,0.24)" strokeWidth="16" fill="none" />
-        <path d="M142 0 C134 185 106 365 86 515 C106 660 126 785 144 900" stroke="rgba(255,255,255,0.08)" strokeWidth="12" fill="none" />
-        <path d="M196 0 C182 180 148 360 110 515 C138 660 166 785 184 900" stroke="rgba(0,0,0,0.22)" strokeWidth="12" fill="none" />
-
-        {/* Embroidered Golden Trim along inner curved curtain edge */}
-        <path
-          d="M245 0 C235 170 198 355 128 515 C168 655 196 785 212 900"
-          fill="none"
-          stroke={`url(#gold-trim-${side})`}
-          strokeWidth="6"
-        />
-        <path
-          d="M235 0 C225 170 188 355 119 515 C158 655 186 785 202 900"
-          fill="none"
-          stroke="#F7E2A4"
-          strokeOpacity="0.55"
-          strokeWidth="1.6"
-          strokeDasharray="6 5"
-        />
-
-        {/* Braided Golden Rope Tieback & Hanging Silk Tassel at waist cinch (y=515) */}
-        <path
-          d="M0 492 Q68 532 134 514"
-          fill="none"
-          stroke={`url(#gold-trim-${side})`}
-          strokeWidth="9"
-          strokeLinecap="round"
-        />
-        <path
-          d="M0 500 Q68 540 132 522"
-          fill="none"
-          stroke="#FFF1BE"
-          strokeOpacity="0.65"
-          strokeWidth="2"
-          strokeDasharray="5 4"
-        />
-        {/* Golden Tieback Rosette & Tassel */}
-        <g transform="translate(114 522)">
-          <circle cx="0" cy="0" r="10" fill="#E6BE68" stroke="#8C641E" strokeWidth="2" />
-          <line x1="0" y1="10" x2="0" y2="38" stroke="#E6BE68" strokeWidth="3" />
-          <ellipse cx="0" cy="43" rx="7" ry="6" fill="#D4A64A" stroke="#8C641E" strokeWidth="1.5" />
-          <path d="M-7 46 L-12 88 H12 L7 46 Z" fill={`url(#gold-trim-${side})`} />
-          <line x1="-4" y1="48" x2="-6" y2="86" stroke="#8C641E" strokeWidth="1.1" opacity="0.6" />
-          <line x1="0" y1="48" x2="0" y2="86" stroke="#8C641E" strokeWidth="1.1" opacity="0.6" />
-          <line x1="4" y1="48" x2="6" y2="86" stroke="#8C641E" strokeWidth="1.1" opacity="0.6" />
-        </g>
-      </svg>
-    </div>
-  );
 }
 
 const IsCountdownLedger = React.memo(function IsCountdownLedger({ eventDate, eventTime, active }) {
@@ -396,24 +311,31 @@ const IsRsvpForm = React.memo(function IsRsvpForm({ slug, initialGuestName, prev
 export default function SakinahIslamiTemplate({
   invitation: initialInvitation = {},
   media = [],
-  giftAccounts = [],
-  greetings = [],
   guestName = 'Bapak/Ibu/Saudara/i',
   guestSalutation = 'Kepada Yth.',
   preview = false,
+  coverOnly = false,
+  giftAccounts = [],
+  greetings = [],
   formToken = '',
   onFormTokenChange,
 }) {
+  const [liveMedia, setLiveMedia] = useState(null);
+  const [liveGifts, setLiveGifts] = useState(null);
   const [live, setLive] = useState(initialInvitation);
   useEffect(() => {
     setLive(initialInvitation);
   }, [initialInvitation]);
 
+  // Real-time synchronization with Daymoment Customer Builder & Admin Editor
   useEffect(() => {
     const onMessage = (event) => {
-      if (event.origin !== window.location.origin) return;
+      if (!preview || event.origin !== window.location.origin || event.source !== window.parent) return;
       if (event.data?.type === 'invitation:update' && event.data?.data) {
-        setLive((prev) => ({ ...prev, ...event.data.data }));
+        const { media: shots, giftAccounts: accounts, ...changes } = event.data.data;
+        if (Array.isArray(shots)) setLiveMedia(shots);
+        if (Array.isArray(accounts)) setLiveGifts(accounts);
+        setLive(prev => ({ ...prev, ...changes }));
       }
     };
     window.addEventListener('message', onMessage);
@@ -421,91 +343,207 @@ export default function SakinahIslamiTemplate({
       window.parent.postMessage({ type: 'invitation:ready' }, window.location.origin);
     }
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [preview]);
 
-  const [motionTier] = useState(detectMotionTier);
-  const [coverEntered, setCoverEntered] = useState(() =>
-    typeof document !== 'undefined' && document.body.classList.contains('is-cover-only'),
+  const data = useMemo(
+    () => normalizeNoorInvitationData({
+      invitation: live,
+      media: liveMedia ?? media,
+      guestName,
+      guestSalutation,
+      preview,
+    }),
+    [live, media, liveMedia, guestName, guestSalutation, preview],
   );
-  // 'closed' -> 'opening' (Ordeng 2 opens first, then Ordeng 1 parts) -> 'open'
-  const [openingPhase, setOpeningPhase] = useState('closed');
-  // Sequential Section 1 choreography: 0=hidden, 1=mosque builds bottom-up, 2=4-corner flowers bloom, 3=frame appears, 4=names appear & scroll unlocks
-  const [heroStep, setHeroStep] = useState(0);
+
+  const introData = useMemo(() => buildNoorIntroData(data, coverOnly), [data, coverOnly]);
+  const opened = useRef(false);
+  const [contentReady, setContentReady] = useState(false);
+  const [view, setView] = useState('intro');
+  const showingContent = view === 'content';
+  const audioRef = useRef(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
+
+  // Lock only this invitation document, including when embedded in the editor.
+  useLayoutEffect(() => {
+    if (coverOnly || showingContent) return;
+    const { documentElement, body } = document;
+    const htmlOverflow = documentElement.style.overflow;
+    const bodyOverflow = body.style.overflow;
+    documentElement.style.overflow = body.style.overflow = 'hidden';
+    return () => {
+      documentElement.style.overflow = htmlOverflow;
+      body.style.overflow = bodyOverflow;
+    };
+  }, [showingContent, coverOnly]);
+
+  useEffect(() => {
+    setMusicPlaying(false);
+  }, [data.musicSrc]);
+
+  const startMusic = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio || !data.musicSrc) return;
+    try {
+      await audio.play();
+      setMusicPlaying(true);
+    } catch {
+      setMusicPlaying(false);
+    }
+  }, [data.musicSrc]);
+
+  const openIntro = useCallback(() => {
+    // V5 allows going back to the doors from the first room.
+    if (coverOnly || opened.current) return;
+    opened.current = true;
+    startMusic();
+  }, [coverOnly, startMusic]);
+
+  // Wait until the camera has arrived at the venue before building the long page.
+  // It stays mounted across return trips so form input and playback are preserved.
+  const prepareContent = useCallback(() => setContentReady(true), []);
+
+  const finishIntro = useCallback(() => {
+    if (!coverOnly) setView('content');
+  }, [coverOnly]);
+
+  const returnToVenue = useCallback(() => setView('venue'), []);
+
+  const toggleMusic = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !data.musicSrc) return;
+    if (musicPlaying) {
+      audio.pause();
+      setMusicPlaying(false);
+    } else {
+      startMusic();
+    }
+  }, [musicPlaying, data.musicSrc, startMusic]);
+
+  return (
+    <>
+      {!coverOnly && data.musicSrc && (
+        <audio ref={audioRef} data-wedding-audio src={data.musicSrc} loop preload="none"
+          onPause={() => setMusicPlaying(false)} onPlay={() => setMusicPlaying(true)} />
+      )}
+      {!coverOnly && (contentReady || showingContent) && (
+        <ExistingInvitationContent
+          isOpened={showingContent} hasEntered={view !== 'intro'} onReturn={returnToVenue}
+          live={live} media={liveMedia ?? media} giftAccounts={liveGifts ?? giftAccounts}
+          guestName={guestName} greetings={greetings} preview={preview}
+          formToken={formToken} onFormTokenChange={onFormTokenChange}
+          musicPlaying={musicPlaying} toggleMusic={toggleMusic}
+        />
+      )}
+      {!showingContent && createPortal(
+        <div data-noor-intro inert={coverOnly} aria-hidden={coverOnly}>
+          <NoorIntroV5 data={introData} resumeAtVenue={view === 'venue'}
+            onOpen={openIntro} onVenue={prepareContent} onFinish={finishIntro} />
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+// Only a fresh gesture at the top should cross back into V5. A long scroll
+// from the footer must stop at the hero, even with trackpad momentum.
+function useReturnToVenue(enabled, onReturn) {
+  useEffect(() => {
+    if (!enabled) return;
+    const html = document.documentElement;
+    const previousOverscroll = html.style.overscrollBehaviorY;
+    html.style.overscrollBehaviorY = 'contain';
+    const canReturn = target => window.scrollY <= 0 &&
+      !target.closest?.('input, textarea, select, [contenteditable], [role="dialog"]');
+
+    let lastWheel = -Infinity;
+    let distance = 0;
+    let touch = null;
+    function wheel(event) {
+      const now = performance.now();
+      if (now - lastWheel > 210) distance = 0;
+      lastWheel = now;
+      if (event.defaultPrevented || event.ctrlKey || event.deltaY >= 0 ||
+          Math.abs(event.deltaX) > -event.deltaY || !canReturn(event.target)) {
+        distance = null;
+        return;
+      }
+      if (distance === null) return;
+      distance -= event.deltaY * (event.deltaMode ? 30 : 1);
+      if (distance > 22) {
+        event.preventDefault();
+        onReturn();
+      }
+    }
+    function touchStart(event) {
+      touch = event.touches.length === 1 && canReturn(event.target) ? event.touches[0] : null;
+    }
+    function touchEnd(event) {
+      const start = touch;
+      touch = null;
+      if (!start || !canReturn(event.target)) return;
+      const end = event.changedTouches[0];
+      const dy = end.clientY - start.clientY;
+      if (dy > 46 && dy > Math.abs(end.clientX - start.clientX) * 1.15) onReturn();
+    }
+    function keyDown(event) {
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if ((event.key === 'ArrowUp' || event.key === 'PageUp') && canReturn(event.target)) {
+        event.preventDefault();
+        onReturn();
+      }
+    }
+    // Read scrollY before the browser applies the delta that reaches the top.
+    window.addEventListener('wheel', wheel, { passive: false });
+    window.addEventListener('touchstart', touchStart, { passive: true });
+    window.addEventListener('touchend', touchEnd, { passive: true });
+    window.addEventListener('keydown', keyDown);
+    return () => {
+      html.style.overscrollBehaviorY = previousOverscroll;
+      window.removeEventListener('wheel', wheel);
+      window.removeEventListener('touchstart', touchStart);
+      window.removeEventListener('touchend', touchEnd);
+      window.removeEventListener('keydown', keyDown);
+    };
+  }, [enabled, onReturn]);
+}
+
+function ExistingInvitationContent({
+  isOpened, hasEntered, onReturn, live, media, giftAccounts, greetings, guestName, preview, formToken, onFormTokenChange,
+  musicPlaying, toggleMusic,
+}) {
+  const [motionTier] = useState(detectMotionTier);
+  const [heroStep, setHeroStep] = useState(0);
   const [copiedId, setCopiedId] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const [shareCopied, setShareCopied] = useState(false);
 
-  const audioRef = useRef(null);
   const rootRef = useRef(null);
-  const timersRef = useRef([]);
   const touchStartX = useRef(0);
+  useReturnToVenue(isOpened && !lightbox, onReturn);
 
-  const isOpened = openingPhase !== 'closed';
-  const isSettledOpen = openingPhase === 'open';
-  const scrollUnlocked = heroStep >= 4 || isSettledOpen;
+  useLayoutEffect(() => {
+    if (!isOpened) return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    rootRef.current?.focus({ preventScroll: true });
+    // Re-measure the story and gallery with native scrolling restored.
+    window.dispatchEvent(new Event('resize'));
+  }, [isOpened]);
 
-  const clearTimers = () => {
-    timersRef.current.forEach((t) => window.clearTimeout(t));
-    timersRef.current = [];
-  };
-
+  // The original hero animation runs once. Revisiting V5 keeps the page in place.
   useEffect(() => {
-    if (document.body.classList.contains('is-cover-only')) {
-      setCoverEntered(true);
-      return undefined;
+    if (!hasEntered) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setHeroStep(4);
+      return;
     }
-    let active = true;
-    const raf = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (active) setCoverEntered(true);
-      });
-    });
-
-    // Pre-decode Hero assets while user admires Cover so opening has ZERO decode hitch
-    const warm = window.setTimeout(() => {
-      if (typeof Image === 'undefined') return;
-      [
-        'mosque-palace-painted.webp',
-        'wc-sky-cloud.webp',
-        'fountain-moorish-animated.webp',
-        'wc-blush-cabbage-corner.webp',
-        'demo-photo-couple.webp',
-      ].forEach((file) => {
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = `${ASSET_BASE}${file}`;
-        img.decode?.().catch(() => {});
-      });
-    }, 220);
-
-    return () => {
-      active = false;
-      window.cancelAnimationFrame(raf);
-      window.clearTimeout(warm);
-    };
-  }, []);
-
-  // Lock body scroll until cover curtains open & hero sequence finishes
-  useEffect(() => {
-    const isCoverOnly = document.body.classList.contains('is-cover-only');
-    if (isCoverOnly || scrollUnlocked) {
-      document.body.style.overflow = '';
-      return undefined;
-    }
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [scrollUnlocked]);
-
-  useEffect(
-    () => () => {
-      clearTimers();
-      document.body.style.overflow = '';
-    },
-    [],
-  );
+    // Keep the original intervals between mosque, florals, frame and names.
+    const timers = [240, 2200, 2740, 3240].map((delay, index) =>
+      window.setTimeout(() => setHeroStep(index + 1), delay),
+    );
+    return () => timers.forEach(id => window.clearTimeout(id));
+  }, [hasEntered]);
 
   // Extract Islamic config & dynamic colors
   const islamicConfig = useMemo(() => extractIslamicConfigFromPayload(live), [live]);
@@ -568,8 +606,9 @@ export default function SakinahIslamiTemplate({
   const cleanInstagram = String(live.instagram || '').replace(/^@/, '').trim();
   const activeAccountList = giftAccounts || [];
 
-  // Viewport-gated swaying observer (pauses off-screen swaying florals for 0% wasted GPU!)
+  // Viewport-gated swaying observer
   useEffect(() => {
+    if (!isOpened) return;
     const rootEl = rootRef.current;
     if (!rootEl) return undefined;
     const zones = Array.from(rootEl.querySelectorAll('.is-sway-zone'));
@@ -665,60 +704,6 @@ export default function SakinahIslamiTemplate({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightbox]);
 
-  const startMusicPlayback = () => {
-    const audio = audioRef.current;
-    if (!audio || !live.has_music || !live.music_file) return;
-    if (audio.error || audio.networkState === 0) {
-      try { audio.load(); } catch {}
-    }
-    audio.play().then(() => setMusicPlaying(true)).catch(() => {});
-  };
-
-  /**
-   * EXACT OPENING CHOREOGRAPHY REQUESTED BY USER:
-   * 1. Ordeng Kedua (partial outer emerald drapes) opens wide FIRST (80ms)
-   * 2. Ordeng Pertama (full-closed inner silk damask curtains) opens wide SECOND (400ms)
-   * 3. Section 1 Step 1 (960ms): Mosque builds from bottom to top!
-   * 4. Section 1 Step 2 (1650ms): Real lush flowers bloom from all 4 corners/angles!
-   * 5. Section 1 Step 3 (2180ms): Ornate Mihrab Arch Frame appears!
-   * 6. Section 1 Step 4 (2680ms): Couple Names & Salam appear, unlocking scroll!
-   */
-  const handleOpenInvitation = () => {
-    if (openingPhase !== 'closed') return;
-    window.scrollTo(0, 0);
-    setOpeningPhase('opening');
-    startMusicPlayback();
-
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setHeroStep(4);
-      setOpeningPhase('open');
-      return;
-    }
-
-    const schedule = (fn, ms) => {
-      const id = window.setTimeout(fn, ms);
-      timersRef.current.push(id);
-    };
-
-    // Silky overlapping cinema choreography:
-    // Curtains glide apart -> Sky Clouds & Mosque build bottom-to-top -> Twin Fountains & Garden Roses bloom -> Frame & Cascading Names glide in!
-    schedule(() => setHeroStep(1), 1120);  // 1. Awan melayang masuk & Masjid membangun bertahap dari bawah ke atas
-    schedule(() => setOpeningPhase('open'), 1560); // Curtains completely off-stage & hidden
-    schedule(() => setHeroStep(2), 3080);  // 2. Air mancur kiri-kanan & bunga taman bawah bermekaran halus
-    schedule(() => setHeroStep(3), 3620);  // 3. Bingkai persegi panjang mempelai melayang masuk
-    schedule(() => setHeroStep(4), 4120);  // 4. Salam, nama mempelai & tanggal muncul bertingkat, scroll terbuka
-  };
-
-  const toggleMusic = () => {
-    if (!audioRef.current) return;
-    if (musicPlaying) {
-      audioRef.current.pause();
-      setMusicPlaying(false);
-    } else {
-      startMusicPlayback();
-    }
-  };
-
   const openSinglePhoto = (src, title, caption) => {
     setLightbox({ items: [{ src, title, caption }], index: 0 });
   };
@@ -799,18 +784,13 @@ export default function SakinahIslamiTemplate({
     );
   };
 
-  const rootClasses = [
-    'invitation-page sakinah-islami',
-    openingPhase === 'opening' ? 'is-opening' : '',
-    isSettledOpen ? 'invitation-open' : '',
-    `is-hero-step-${heroStep}`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const rootClasses = `invitation-page sakinah-islami invitation-open is-hero-step-${heroStep}`;
 
   return (
     <div
       ref={rootRef}
+      tabIndex={-1}
+      inert={!isOpened}
       className={rootClasses}
       style={themeVars}
       data-template-root
@@ -818,107 +798,6 @@ export default function SakinahIslamiTemplate({
       data-is-photo-mode={islamicConfig.photo_mode}
       data-slug={live.slug || ''}
     >
-      {/* ==================================================================== */}
-      {/* 2-LAYER ROYAL CURTAIN COVER                                          */}
-      {/* - Ordeng Pertama (Inner): KETUTUP SEMUA menutup penuh layar          */}
-      {/* - Ordeng Kedua (Outer): KETUTUP SEBAGIAN diikat tali emas kiri-kanan */}
-      {/* ==================================================================== */}
-      <section
-        className={`opening-cover is-opening-cover is-sway-zone is-inview${coverEntered ? ' is-cover-entered' : ''}`}
-        aria-label="Cover undangan"
-      >
-        {/* LAYER 1: ORDENG PERTAMA (KETUTUP SEMUA — 2 panel rapat menutup penuh) */}
-        <div className="is-curtain-inner-wrap" aria-hidden="true">
-          <div className="is-curtain-inner is-curtain-inner-left">
-            <div className="is-curtain-damask" />
-            <div className="is-curtain-pleats" />
-            <div className="is-curtain-center-brocade" />
-          </div>
-          <div className="is-curtain-inner is-curtain-inner-right">
-            <div className="is-curtain-damask" />
-            <div className="is-curtain-pleats" />
-            <div className="is-curtain-center-brocade" />
-          </div>
-        </div>
-
-        {/* LAYER 2: ORDENG KEDUA (KETUTUP SEBAGIAN AJA di sisi kiri & kanan + Lentera & Bunga Sudut Halus) */}
-        <div className="is-curtain-outer-wrap" aria-hidden="true">
-          <div className="is-curtain-pelmet">
-            <HangingFanoosLantern side="left" className="is-cover-fanoos-l" />
-            <HangingFanoosLantern side="right" className="is-cover-fanoos-r" />
-          </div>
-
-          <OuterPartialDrape side="left" />
-          <OuterPartialDrape side="right" />
-
-          {/* Original custom-crafted English Cabbage Roses at bottom outer corners */}
-          <RealFloralCluster
-            variant="hero-corner"
-            side="left"
-            sway="breeze"
-            className="is-cover-corner-floral-bl"
-          />
-          <RealFloralCluster
-            variant="hero-corner"
-            side="right"
-            sway="breeze-alt"
-            className="is-cover-corner-floral-br"
-          />
-        </div>
-
-        {/* CENTER RECTANGULAR COVER PLAQUE WITH CLEAN BORDER-RADIUS */}
-        <div className="is-cover-center-stage" data-cover-content>
-          <div className="is-cover-mihrab-plaque">
-            <IsCornerFiligree position="tl" />
-            <IsCornerFiligree position="tr" />
-            <IsCornerFiligree position="bl" />
-            <IsCornerFiligree position="br" />
-
-            <p className="is-cover-bismillah is-enter" dir="rtl" lang="ar" style={{ '--is-d': '80ms' }}>
-              بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-            </p>
-
-            <span className="is-cover-kicker is-enter" style={{ '--is-d': '140ms' }}>
-              Walimatul &lsquo;Ursy
-            </span>
-
-            {/* Clean Rectangular Portrait Frame with Rounded Border-Radius */}
-            <div className="is-cover-portrait-wrap is-enter" style={{ '--is-d': '200ms' }}>
-              <div className="is-cover-portrait-arch">
-                {renderFramedVisual('couple', coverPhotoUrl, `${bride} & ${groom}`, formatEditorialDate(eventDate), true)}
-              </div>
-            </div>
-
-            <h1 className="is-cover-names is-enter" style={{ '--is-d': '290ms' }}>
-              <span data-live="bride_nickname">{bride}</span>
-              <i>&amp;</i>
-              <span data-live="groom_nickname">{groom}</span>
-            </h1>
-
-            <time className="is-cover-date is-enter" style={{ '--is-d': '360ms' }} data-date-field="reception_date">
-              {formatEditorialDate(eventDate)}
-            </time>
-
-            <div className="is-cover-guest-box is-enter" style={{ '--is-d': '430ms' }}>
-              <small>{guestSalutation || 'Kepada Yth.'}</small>
-              <strong>{guestName || 'Bapak/Ibu/Saudara/i'}</strong>
-            </div>
-
-            <div className="is-enter" style={{ '--is-d': '500ms' }}>
-              <button
-                type="button"
-                className="open-invitation is-open-btn"
-                data-open-invitation
-                onClick={handleOpenInvitation}
-              >
-                <IsUiIcon name="envelope" size={16} />
-                <span>Buka Undangan</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ==================================================================== */}
       {/* MAIN ISLAMIC PALACE SANCTUARY BODY                                   */}
       {/* ==================================================================== */}
@@ -1480,16 +1359,6 @@ export default function SakinahIslamiTemplate({
 
       {/* FLOATING MUSIC CONTROLLER */}
       {Boolean(live.has_music && live.music_file) && (
-        <>
-          <audio
-            ref={audioRef}
-            data-wedding-audio
-            loop
-            preload="auto"
-            src={mediaUrl(live.music_file)}
-            onPlay={() => setMusicPlaying(true)}
-            onPause={() => setMusicPlaying(false)}
-          />
           <button
             type="button"
             className={`is-music-btn${musicPlaying ? ' is-playing' : ''}`}
@@ -1500,7 +1369,6 @@ export default function SakinahIslamiTemplate({
           >
             <IsUiIcon name="music" size={18} />
           </button>
-        </>
       )}
 
       {/* LIGHTBOX */}

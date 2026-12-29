@@ -57,7 +57,7 @@ export default function BuilderPage({token}){
   useBodyClass('builder-page'); useDocumentTitle('Editor Undangan — Daymoment');
   useHeadLinks(['/assets/css/app.css','/assets/css/builder.css?v=20261121-gift-hapus-fix','/assets/css/builder-pdf.css?v=20261030-2','/assets/css/builder-fixes.css?v=20261126-phone-case-noshadow','/assets/css/vintage-color-customizer.css?v=20261120-3','/assets/css/builder-invitee-edit.css?v=20261023-wa2','/assets/css/builder-photo-adjuster.css?v=20261023-wa2','/assets/css/invitation-blocked.css?v=20261023-1']);
   const state=useRemote(`/api/editor/${token}`,[token]);
-  useLegacyScripts(['/assets/js/builder.js?v=20261023-wa2','/assets/js/builder-invitee-edit.js?v=20261023-wa2','/assets/js/builder-photo-adjuster.js?v=20261023-photo4'],!state.loading&&!state.error);
+  useLegacyScripts(['/assets/js/builder.js?v=20261229-noor1','/assets/js/builder-invitee-edit.js?v=20261023-wa2','/assets/js/builder-photo-adjuster.js?v=20261229-noor1'],!state.loading&&!state.error);
   const [showPaymentSuccess,setShowPaymentSuccess]=useState(()=>new URLSearchParams(window.location.search).get('payment')==='success');
   const [pdfWorking,setPdfWorking]=useState(false);
   const [selectedTemplateCode, setSelectedTemplateCode] = useState(null);
@@ -73,6 +73,31 @@ export default function BuilderPage({token}){
 
   const loadedInvitationId = state.data?.invitation?.id;
   const loadedTemplateCode = state.data?.invitation?.template_code || '';
+  // Only the Noor iframe handles media changes in place. Legacy templates
+  // keep the normal refresh path if this event is not consumed.
+  useEffect(() => {
+    if (!isIslamicTemplateCode(loadedTemplateCode)) return;
+    function syncMedia(event) {
+      const frame = document.getElementById('livePreview');
+      if (!frame?.contentWindow || !frame.contentDocument?.querySelector('[data-noor-intro], .sakinah-islami[data-template-root]')) return;
+      const { kind, result } = event.detail;
+      const field = { cover: 'cover_image', groom: 'groom_photo', bride: 'bride_photo' }[kind];
+      const data = {};
+      if (field) data[field] = result.path || result.media?.url;
+      else if (kind === 'music') Object.assign(data, {music_file: result.path, music_title: result.title});
+      else if (kind === 'accounts') data.giftAccounts = result.accounts;
+      else if (kind === 'gallery') {
+        data.media = Array.from(document.querySelectorAll('#galleryEditor figure[data-media-id]'), figure => ({
+          id: figure.dataset.mediaId, file_path: figure.querySelector('img')?.src,
+        }));
+      } else return;
+      frame.contentWindow.postMessage({ type: 'invitation:update', data }, window.location.origin);
+      event.preventDefault();
+    }
+    window.addEventListener('daymoment:preview-media', syncMedia);
+    return () => window.removeEventListener('daymoment:preview-media', syncMedia);
+  }, [loadedTemplateCode]);
+
   const loadedThemeColorsJson = JSON.stringify(state.data?.invitation?.theme_colors || null);
   const loadedLoveStory = state.data?.invitation?.love_story || '';
   useEffect(() => {
