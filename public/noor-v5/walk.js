@@ -98,14 +98,21 @@ export async function walk({old,to,rooms,pic,info,arrive,files,descriptions,prep
  route.element.style.visibility=''
  pic.hidden=info.hidden=true
  const {draw}=route
- const start=performance.now(),duration=old<0?3150:2880
+ const duration=old<0?3150:2880
+ // Start at the exact resting pose. A delayed frame (or a background tab)
+ // must not skip a stretch of the gallery to catch up with wall time.
+ const forward=to>old
+ draw(forward?0:1)
  await new Promise(done=>{
+  let previous,elapsed=0
   function frame(now){
-   const t=clamp((now-start)/duration)
-   draw(to>old?t:1-t)
+   if(previous!==undefined)elapsed+=Math.min(now-previous,1000/30)
+   previous=now
+   const t=clamp(elapsed/duration)
+   draw(forward?t:1-t)
    if(t<1)requestAnimationFrame(frame);else done()
   }
-  frame(start)
+  requestAnimationFrame(frame)
  })
  route.remove()
  if(old>=0)rooms[old].style.opacity=0

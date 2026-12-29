@@ -32,6 +32,8 @@ export default function IslamicMosqueBackdrop() {
         <img
           src={MOSQUE_SRC}
           alt=""
+          width={760}
+          height={461}
           className="is-mosque-scenic-sizer"
           loading="eager"
           fetchPriority="high"

@@ -1,5 +1,6 @@
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './sakinah-islami/motion.css';
 import { mediaUrl } from '../lib/api.js';
 import { buildGuardedPayload, fetchFormToken, HONEYPOT_FIELD, HONEYPOT_INPUT_STYLE } from '../lib/formGuard.js';
 import {
@@ -481,15 +482,21 @@ function useReturnToVenue(enabled, onReturn) {
       }
     }
     function touchStart(event) {
-      touch = event.touches.length === 1 && canReturn(event.target) ? event.touches[0] : null;
+      touch = null;
+      if (event.touches.length !== 1 || !canReturn(event.target)) return;
+      const { clientX, clientY, identifier } = event.touches[0];
+      touch = { clientX, clientY, identifier };
     }
     function touchEnd(event) {
       const start = touch;
       touch = null;
       if (!start || !canReturn(event.target)) return;
       const end = event.changedTouches[0];
+      if (end?.identifier !== start.identifier) return;
       const dy = end.clientY - start.clientY;
-      if (dy > 46 && dy > Math.abs(end.clientX - start.clientX) * 1.15) onReturn();
+      // Use the same deliberate swipe as the V5 rooms, including on a short screen.
+      const threshold = Math.max(60, Math.min(window.innerHeight * 0.1, 92));
+      if (dy > threshold && dy > Math.abs(end.clientX - start.clientX) * 1.3) onReturn();
     }
     function keyDown(event) {
       if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -1288,6 +1295,8 @@ function ExistingInvitationContent({
                   alt=""
                   loading="lazy"
                   decoding="async"
+                  width={740}
+                  height={497}
                   className="is-closing-mosque-img"
                 />
                 <AnimatedCourtyardFountain side="right" className="is-closing-fountain is-closing-fountain-r" />

@@ -17,6 +17,18 @@ const VARIANT_TO_FILE = Object.freeze({
   'closing-bouquet': 'wc-austin-hydrangea-bouquet.webp',
 });
 
+// Reserve space for lazy decorations before the browser decodes them.
+const FLORAL_SIZES = {
+  'wc-blush-cabbage-corner.webp': [668, 700],
+  'wc-coral-rose-arc.webp': [454, 566],
+  'wc-apricot-peony-fern.webp': [720, 282],
+  'wc-rose-magnolia-spray.webp': [720, 332],
+  'wc-pink-peony-cluster.webp': [450, 500],
+  'wc-crimson-peony-arc.webp': [408, 535],
+  'wc-amber-jasmine-spray.webp': [700, 324],
+  'wc-austin-hydrangea-bouquet.webp': [720, 377],
+};
+
 /**
  * Authentic Hand-Painted Watercolor Botanical Floral Arrangements
  */
@@ -29,6 +41,7 @@ export function RealFloralCluster({
   className = '',
 }) {
   const file = src || VARIANT_TO_FILE[variant] || VARIANT_TO_FILE['hero-corner'];
+  const [width, height] = FLORAL_SIZES[file] || [];
   return (
     <span
       className={`is-real-floral is-floral-${side} is-floral-sway-${sway}${className ? ` ${className}` : ''}`}
@@ -36,6 +49,8 @@ export function RealFloralCluster({
     >
       <img
         src={`${ASSET_BASE}${file}`}
+        width={width}
+        height={height}
         alt=""
         loading={eager ? 'eager' : 'lazy'}
         fetchPriority={eager ? 'high' : 'low'}
@@ -62,6 +77,8 @@ export function DriftingSkyCloud({
     >
       <img
         src={`${ASSET_BASE}wc-sky-cloud.webp`}
+        width={620}
+        height={213}
         alt=""
         loading="eager"
         decoding="async"

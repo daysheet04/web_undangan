@@ -1,0 +1,11 @@
+/* Animation shorthands in the theme reset play-state. Only run decorations
+   while their own section is near the viewport and the invitation is open. */
+.sakinah-islami .is-sway-zone:not(.is-inview) :is(.is-real-floral, .is-sky-cloud img, .is-fanoos-lantern),
+.sakinah-islami[inert] .is-sway-zone :is(.is-real-floral, .is-sky-cloud img, .is-fanoos-lantern) {
+  animation-play-state: paused !important;
+}
+
+/* Keep the pavilion at its final width while the lazy image is loading. */
+.sakinah-islami .is-closing-mosque-img {
+  flex-shrink: 0;
+}

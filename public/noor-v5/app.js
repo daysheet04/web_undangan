@@ -21,7 +21,7 @@ const portraits = []
 // Three.js is only used for the camera matrices during room transitions.
 function prepareWalk() {
   if (!walkModule) {
-    walkModule = import('./walk.js?v=7').catch(() => null)
+    walkModule = import('./walk.js?v=8').catch(() => null)
   }
   return walkModule
 }
@@ -149,12 +149,23 @@ async function go(to){
  const camera=reduce?null:await prepareWalk()
  const prepared=entrance
  entrance=null
- const move=()=>{
+ const move=async()=>{
   if(camera)return camera.walk({old,to,rooms,pic,info,files,descriptions,arrive:()=>showRoom(to),prepared})
-  // Skip the camera for reduced motion or if the module could not load.
-  if(old>=0)rooms[old].style.opacity=0
+  // With reduced motion or a missing camera module, crossfade without travel.
   rooms[to].style.opacity=1
   showRoom(to)
+  if(old>=0){
+   const fade=(el,from,to)=>el.animate([{opacity:from},{opacity:to}],{
+    duration:150,easing:'ease-out'
+   }).finished
+   // Room nodes are painted in ascending order. Fade only the upper layer.
+   await Promise.all([
+    to>old?fade(rooms[to],0,1):fade(rooms[old],1,0),
+    fade(info,0,1),
+    !pic.hidden&&fade(pic,0,1)
+   ])
+   rooms[old].style.opacity=0
+  }
  }
  if(old===-1){
  await Promise.all([move(),...[...document.querySelectorAll('.door')].map((d,i)=>animate(d,[{transform:'none'},{transform:'rotateY('+(i?100:-100)+'deg)'}],1360,220).then(()=>d.style.visibility='hidden'))])
@@ -188,13 +199,25 @@ addEventListener('wheel',e=>{
  total+=e.deltaY*(e.deltaMode?30:1)
  if(!used&&Math.abs(total)>22){used=true;go(index+Math.sign(total))}
 },{passive:false})
-let point
-addEventListener('pointerdown',e=>{point=busy||index<0?null:[e.clientX,e.clientY]})
-addEventListener('pointerup',e=>{
- if(!point)return
- const dy=point[1]-e.clientY
- if(Math.abs(dy)>46&&Math.abs(dy)>Math.abs(point[0]-e.clientX)*1.15)go(index+Math.sign(dy))
+// One intentional vertical gesture per room. Track the starting room too,
+// so a contact held through a transition cannot advance a second time.
+let point=null
+addEventListener('pointerdown',e=>{
  point=null
+ if(busy||index<0||!e.isPrimary||e.button!==0)return
+ const threshold=e.pointerType==='touch'?Math.max(60,Math.min(innerHeight*.1,92)):46
+ point={id:e.pointerId,x:e.clientX,y:e.clientY,room:index,threshold}
+})
+addEventListener('pointercancel',()=>{point=null})
+addEventListener('blur',()=>{point=null})
+addEventListener('pointerup',e=>{
+ const start=point
+ point=null
+ if(!start||busy||start.id!==e.pointerId||start.room!==index)return
+ const dy=start.y-e.clientY
+ if(Math.abs(dy)>start.threshold&&Math.abs(dy)>Math.abs(start.x-e.clientX)*1.3){
+  go(index+Math.sign(dy))
+ }
 })
 addEventListener('keydown',e=>{
  if(index<0||e.repeat)return

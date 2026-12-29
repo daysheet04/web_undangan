@@ -105,7 +105,8 @@ export default function IslamicRiverStory({ stops = [] }) {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let targetP = 0.03;
     let currentP = 0.03;
-    let lastP = 0.03;
+    let measure = false;
+    let lastFrame = 0;
     let facingUp = false;
     let rafId = 0;
     let inViewportZone = true;
@@ -147,29 +148,36 @@ export default function IslamicRiverStory({ stops = [] }) {
       targetP = Math.max(0.02, Math.min(0.98, raw));
     };
 
-    const tick = () => {
+    const tick = (now) => {
       rafId = 0;
-      const diff = targetP - currentP;
-      if (reducedMotion || Math.abs(diff) < 0.0006) {
-        currentP = targetP;
-        placeBoat(currentP, facingUp);
-        return;
+      if (measure) {
+        measure = false;
+        computeScrollTarget();
       }
+      const diff = targetP - currentP;
       if (diff < -0.002) facingUp = true;
       else if (diff > 0.002) facingUp = false;
+      if (reducedMotion || Math.abs(diff) < 0.0006) {
+        lastFrame = 0;
+        if (currentP !== targetP) {
+          currentP = targetP;
+          placeBoat(currentP, facingUp);
+        }
+        return;
+      }
 
-      currentP += diff * 0.16;
-      lastP = currentP;
+      // Match the original 60 Hz easing on both 30 Hz and 120 Hz displays.
+      const frames = lastFrame ? Math.min(2, (now - lastFrame) * 60 / 1000) : 1;
+      lastFrame = now;
+      currentP += diff * (1 - Math.pow(0.84, frames));
       placeBoat(currentP, facingUp);
       rafId = window.requestAnimationFrame(tick);
     };
 
     const onScrollOrResize = () => {
       if (!inViewportZone) return;
-      const prevTarget = targetP;
-      computeScrollTarget();
-      if (targetP < prevTarget - 0.003) facingUp = true;
-      else if (targetP > prevTarget + 0.003) facingUp = false;
+      // Coalesce scroll and mobile browser chrome resize events into one read.
+      measure = true;
       if (!rafId) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -182,7 +190,12 @@ export default function IslamicRiverStory({ stops = [] }) {
         (entries) => {
           if (entries[0]) {
             inViewportZone = entries[0].isIntersecting;
-            if (inViewportZone) onScrollOrResize();
+            if (inViewportZone) {
+              onScrollOrResize();
+            } else {
+              window.cancelAnimationFrame(rafId);
+              rafId = lastFrame = 0;
+            }
           }
         },
         { rootMargin: '400px 0px 400px 0px' },
