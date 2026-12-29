@@ -1,4 +1,4 @@
-import {createElement, useCallback, useEffect, useRef} from 'react'
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 
 async function slide(el,entering){
   if(!el.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -8,14 +8,18 @@ async function slide(el,entering){
 }
 
 // Keep the original content and audio mounted when the iframe closes.
-export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=false,src='/noor-v5/index.html'}){
+export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=false,src='/noor-v5/index.html?v=6'}){
  const frame=useRef(null)
  const leaving=useRef(false)
+ const [ready,setReady]=useState(false)
+ const [failed,setFailed]=useState(false)
+ const [delay]=useState(()=>-Math.round(performance.now()%1450))
  const sync=useCallback(()=>{
   const el=frame.current
   if(!el||!data||leaving.current)return
   el.contentWindow?.noorV5?.(data,{
    resumeAtVenue,
+   ready:()=>setReady(true),
    open:onOpen,
    venue:onVenue,
    finish:async()=>{
@@ -26,20 +30,40 @@ export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=
    }
   })
  },[data,onOpen,onVenue,onFinish,resumeAtVenue])
- const onLoad=async()=>{
-  const el=frame.current
+ const onLoad=()=>{
+  if(typeof frame.current?.contentWindow?.noorV5!=='function'){
+   setFailed(true)
+   return
+  }
   sync()
-  if(!resumeAtVenue||!el)return
-  // Keep the doors hidden while the local frame initializes at room four.
-  el.inert=true
-  el.style.visibility='visible'
-  await slide(el,true)
-  if(frame.current!==el)return
-  el.inert=false
-  el.contentWindow?.focus()
  }
  useEffect(sync,[sync])
- return createElement('iframe',{title:'Pembuka Noor Sakinah',src,ref:frame,onLoad,
- style:{visibility:resumeAtVenue?'hidden':'visible',position:'fixed',inset:0,width:'100%',height:'100dvh',border:0,display:'block',
- zIndex:2147483000,background:'#f8f5ed'}})
+ useLayoutEffect(()=>{
+  const el=frame.current
+  if(!ready||!el)return
+  if(!resumeAtVenue){
+   if(!data.coverOnly&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    el.animate?.([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})
+   }
+   return
+  }
+  el.inert=true
+  slide(el,true).then(()=>{
+   if(frame.current!==el)return
+   el.inert=false
+   el.contentWindow?.focus()
+  })
+ },[ready,resumeAtVenue,data.coverOnly])
+
+ if(failed)return <div className="invitation-loading" role="alert">
+  <button type="button" onClick={()=>setFailed(false)}>Coba lagi memuat undangan</button>
+ </div>
+ return <>
+  {!ready&&!resumeAtVenue&&<div className="invitation-loading" role="status" aria-label="Memuat undangan">
+   <img className="invitation-loading-logo" src="/assets/images/brand/daymoment-logo.webp" alt="" style={{animationDelay:delay+'ms'}} />
+  </div>}
+  <iframe title="Pembuka Noor Sakinah" src={src} ref={frame} onLoad={onLoad}
+   style={{visibility:ready?'visible':'hidden',position:'fixed',inset:0,width:'100%',height:'100dvh',
+    border:0,display:'block',zIndex:2147483000,background:'#f8f5ed'}} />
+ </>
 }

@@ -14,19 +14,56 @@ const rooms = Array.from({length:4}, () => {
 
 let files = [], alts = [], descriptions = [], callbacks = {}, loaded = false
 let index = -1, busy = false
+let coverReady, entrance
 let walkModule, viewer, viewerStarted = false, closed = false
 let contextLost = false
 let tx = 0, ty = 0, x = 0, y = 0, spin = 0, drag, frameId = 0
 const portraits = []
 
-// Only the interactive preview needs the camera. Let the cover paint first.
+// Cover-only thumbnails do not need the camera or WebGL.
 function prepareWalk() {
   if (!walkModule) {
-    const gate = new Image()
-    gate.src = 'gate.svg'
-    walkModule = import('./walk.js').catch(() => null)
+    walkModule = import('./walk.js?v=6').catch(() => null)
   }
   return walkModule
+}
+
+function decodeImage(url) {
+  const image = new Image()
+  image.src = url
+  return image.decode?.()
+}
+
+// Prepare the interactive opener while the loading screen is still visible.
+// Bound the wait so a slow connection never traps a guest behind the loader.
+async function revealCover(thumbnail, returning) {
+  const assets = [
+    decodeImage(returning ? 'room3.webp' : 'door.webp'),
+    decodeImage('opal.svg'),
+    document.fonts?.load?.('1em script'),
+    document.fonts?.load?.('1em book'),
+  ]
+  if (!thumbnail && !returning) {
+    assets.push(decodeImage('room0.webp'))
+    if (!reduce) assets.push(prepareWalk(), decodeImage('gate.svg'), prepareViewer())
+  }
+  await Promise.race([
+    Promise.allSettled(assets),
+    new Promise(resolve => setTimeout(resolve, 2200)),
+  ])
+  if (closed) return
+  if (!thumbnail && !returning && !reduce) {
+    // Compile the first frame once, never in the middle of opening the doors.
+    if (drawPortrait(portraits[0], 0, 0)) viewer.hide()
+    cover.classList.add('entering')
+    prepareWalk().then(camera => {
+      if (camera && !busy && index === -1 && !closed) {
+        entrance = camera.prepareEntrance({rooms,files,descriptions})
+      }
+    })
+  }
+  start.disabled = false
+  callbacks.ready?.()
 }
 
 function prepareRoom(i) {
@@ -80,6 +117,19 @@ function requestDraw() {
   if (!frameId && !closed && !pic.hidden && index >= 0) frameId = requestAnimationFrame(tick)
 }
 
+// Texture uploads may fail even if WebGL initialization succeeded.
+function drawPortrait(portrait, a, b) {
+  if (!viewer || contextLost || !portrait?.ready) return false
+  try {
+    viewer.draw(portrait.image, a, b)
+    return true
+  } catch {
+    viewer.dispose()
+    viewer = null
+    return false
+  }
+}
+
 function tick(t) {
   frameId = 0
   if (closed || pic.hidden) return
@@ -94,11 +144,8 @@ function tick(t) {
     if (u===1) spin=0
     else b+=Math.PI*2*u*u*(3-2*u)
   }
-  const portrait = portraits[index]
-  if (viewer && portrait?.ready && !contextLost) {
-    viewer.draw(portrait.image,a,b)
-    img.hidden = true
-  } else {
+  img.hidden = drawPortrait(portraits[index], a, b)
+  if (!img.hidden) {
     img.style.transform='rotateX('+a+'rad) rotateY('+b+'rad)'
   }
   if (spin || x !== tx || y !== ty) requestDraw()
@@ -107,6 +154,7 @@ function tick(t) {
 function dispose() {
   closed = true
   cancelAnimationFrame(frameId)
+  entrance?.remove()
   viewer?.dispose()
   portraits.length = 0
 }
@@ -161,7 +209,11 @@ window.noorV5 = (d,handlers) => {
   $('header b').textContent=d.date||''
   $('footer em').textContent=d.salutation||'Kepada Yth.'
   $('footer strong').textContent=d.guest||'Bapak/Ibu/Saudara/i'
-  start.disabled=false
+  if (entrance && (entrance.file !== files[0] || entrance.title !== descriptions[0])) {
+    entrance.remove()
+    entrance = null
+  }
+  coverReady ??= revealCover(d.coverOnly, handlers.resumeAtVenue)
   if (d.coverOnly) return
   if (!loaded) {
     loaded = true
@@ -171,8 +223,6 @@ window.noorV5 = (d,handlers) => {
       rooms[3].style.opacity=1
       index=3
       showNavigation(index)
-    } else {
-      prepareWalk()
     }
   }
   if (!busy) {
@@ -197,23 +247,34 @@ async function go(to){
  nav.hidden=true
  if(to===-1){
  cover.hidden=false
+ start.removeAttribute('aria-busy')
  await Promise.all([...document.querySelectorAll('.door')].map((d,i)=>animate(d,[{transform:'rotateY('+(i?92:-92)+'deg)'},{transform:'none'}],850)).concat(['header','footer'].map(s=>animate($(s),[{opacity:0},{opacity:1}],450,600))))
  rooms[old].style.opacity=0;info.hidden=pic.hidden=true;index=-1;busy=false;start.focus({preventScroll:true});return
  }
  prepareRoom(to)
- if(to<3)prepareViewer()
- const camera=await prepareWalk()
+ if(old===-1){
+  start.setAttribute('aria-busy','true')
+  for(const s of ['header','footer'])animate($(s),[{opacity:1},{opacity:0}],320).then(()=>$(s).style.opacity=0)
+ }
+ const camera=reduce?null:await prepareWalk()
+ const prepared=entrance
+ entrance=null
  const move=()=>{
-  if(camera)return camera.walk({old,to,rooms,pic,info,files,descriptions,arrive:()=>showRoom(to),reduced:reduce})
-  // Allow navigation even if the optional camera module could not load.
+  if(camera)return camera.walk({old,to,rooms,pic,info,files,descriptions,arrive:()=>showRoom(to),reduced:reduce,prepared})
+  // Skip the camera for reduced motion or if the module could not load.
   if(old>=0)rooms[old].style.opacity=0
   rooms[to].style.opacity=1
   showRoom(to)
  }
+ // Avoid creating a GPU context while the two doors and text are moving.
+ if(to<3 && !viewerStarted){
+  if(reduce)prepareViewer()
+  else setTimeout(prepareViewer,950)
+ }
  if(old===-1){
- for(const s of ['header','footer'])animate($(s),[{opacity:1},{opacity:0}],320).then(()=>$(s).style.opacity=0)
  await Promise.all([move(),...[...document.querySelectorAll('.door')].map((d,i)=>animate(d,[{transform:'none'},{transform:'rotateY('+(i?100:-100)+'deg)'}],1360,220).then(()=>d.style.visibility='hidden'))])
  cover.hidden=true
+ cover.classList.remove('entering')
  for(const el of cover.children)el.removeAttribute('style')
  }else await move()
  prepareRoom(to+(to>old?1:-1))

@@ -8,7 +8,7 @@ main{position:relative;overflow:hidden;touch-action:none;width:min(100vw,59dvh,5
 #cover{color:#fff1cf;perspective:950px}
 .door{background:url(door.webp) left center/200% 100%;width:50.1%;transform-origin:left}
 .right{left:auto;background-position:right;transform-origin:right}
-header,footer,#details{position:absolute;width:100%;top:30%;text-shadow:0 2px 7px #001e17}
+header,footer,:is(#details,.route-details){position:absolute;width:100%;top:30%;text-shadow:0 2px 7px #001e17}
 header div{font:5.4cqw serif;margin-bottom:3cqh}
 small,b,button,a{font:600 2.42cqw Arial;letter-spacing:.22em;text-transform:uppercase}
 small,b{color:#e7c789}
@@ -23,19 +23,19 @@ svg{width:4.5cqw;margin-right:2.5cqw}
 #photo:active{cursor:grabbing}
 img{width:100%;height:100%;border:5px solid ivory;outline:2px solid #b59257;border-radius:4px}
 canvas{position:absolute;left:-50%;top:-32%;width:200%;height:164%;pointer-events:none}
-#details{top:68%;text-shadow:0 0 10px #fff6e5,0 0 4px #ffefd6}
-#details small,#details b{color:#714f25}
+:is(#details,.route-details){top:68%;text-shadow:0 0 10px #fff6e5,0 0 4px #ffefd6}
+:is(#details,.route-details) small,:is(#details,.route-details) b{color:#714f25}
 h2{font-size:14cqw;margin:1cqh 0 0}h2 i{color:#a27838}
 p{font-size:4.5cqw;margin:.7cqh 0;font-weight:bold}
 nav{position:absolute;bottom:3.2%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2cqw}
 nav button{font:6.5cqw book;padding:0 0 1cqw;letter-spacing:0;width:10cqw;height:10cqw;background:#123f34;color:#ffecc2}
 #count{white-space:nowrap;color:#5e4826;background:#fff3daeb;padding:1.5cqw;border-radius:20px}
-#details.last{top:61%;background:linear-gradient(transparent,#fff2dc 27%,#ffefd9e8 75%,transparent);padding:3cqh 0}
+:is(#details,.route-details).last{top:61%;background:linear-gradient(transparent,#fff2dc 27%,#ffefd9e8 75%,transparent);padding:3cqh 0}
 .last h3{font:bold 7cqw book;margin:0}.last a{background:#163f35;color:ivory;margin-top:1cqh;height:10cqw}
 @media(max-aspect-ratio: 1/2){#photo{bottom:35%;width:56%;left:22%}header{top:32%}}
 @media(min-aspect-ratio: 56/100){
 header{top:28%}header div{margin-bottom:2cqh}h1{margin-top:1cqh}
-#details.last{top:59%;padding-block:2cqh}
+:is(#details,.route-details).last{top:59%;padding-block:2cqh}
 }
 #rooms{overflow:hidden;background:#ebcf9e}
 .room{transform-origin:center}
@@ -68,3 +68,13 @@ main{box-shadow:0 0 60px #40574b2e,0 0 0 1px #baab90}
 header,footer{text-shadow:0 1px 4px #fffef5}
 h1 i{color:#946c40}
 #start,nav button,.last a{background:#456c61;color:#fffaea;box-shadow:0 4px 12px #3e62532e,inset 0 0 0 1px #e7d2aa}
+
+@keyframes cover-enter{from{transform:translateY(7px)}to{transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+  #cover.entering header,#cover.entering footer{animation:cover-enter 480ms cubic-bezier(.2,.7,.3,1)}
+}
+#start{touch-action:manipulation;transition:transform 100ms ease-out,filter 120ms ease-out}
+#start:active,#start[aria-busy="true"]{transform:scale(.96);filter:brightness(.9)}
+#start[aria-busy="true"]{pointer-events:none}
+#cover:has(#start[aria-busy="true"]) .door{backface-visibility:hidden;will-change:transform}
+@media(prefers-reduced-motion:reduce){#start{transition:none}#start:active,#start[aria-busy="true"]{transform:none}}

@@ -369,10 +369,14 @@ export default function SakinahIslamiTemplate({
     if (coverOnly || showingContent) return;
     const { documentElement, body } = document;
     const htmlOverflow = documentElement.style.overflow;
+    const scrollbarGutter = documentElement.style.scrollbarGutter;
+    // The locked intro fills the viewport, including space reserved for a scrollbar.
+    documentElement.style.scrollbarGutter = 'auto';
     const bodyOverflow = body.style.overflow;
     documentElement.style.overflow = body.style.overflow = 'hidden';
     return () => {
       documentElement.style.overflow = htmlOverflow;
+      documentElement.style.scrollbarGutter = scrollbarGutter;
       body.style.overflow = bodyOverflow;
     };
   }, [showingContent, coverOnly]);
@@ -825,24 +829,10 @@ function ExistingInvitationContent({
             <DriftingSkyCloud side="right" depth="near" className="is-hero-cloud-tr" />
           </div>
 
-          {/* STEP 2: Left & Right Courtyard Pedestal Fountains ("Air Mancur Buletan Pake Gagang") + Bottom Garden Florals */}
+          {/* STEP 2: Left & Right Courtyard Pedestal Fountains ("Air Mancur Buletan Pake Gagang") */}
           <div className="is-hero-florals-4corners" aria-hidden="true">
             <AnimatedCourtyardFountain side="left" eager className="is-hero-fountain-l" />
             <AnimatedCourtyardFountain side="right" eager className="is-hero-fountain-r" />
-            <RealFloralCluster
-              variant="hero-corner"
-              side="left"
-              sway="breeze-alt"
-              eager
-              className="is-hero-floral-bl"
-            />
-            <RealFloralCluster
-              variant="hero-corner"
-              side="right"
-              sway="breeze"
-              eager
-              className="is-hero-floral-br"
-            />
           </div>
 
           <div className="is-hero-inner">
@@ -879,11 +869,6 @@ function ExistingInvitationContent({
                   </time>
                 </div>
               </div>
-            </div>
-
-            <div className="is-hero-scroll-cue" aria-hidden="true">
-              <span>Gulir ke Bawah</span>
-              <i>↓</i>
             </div>
           </div>
         </section>
