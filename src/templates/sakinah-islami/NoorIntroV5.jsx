@@ -4,11 +4,11 @@ async function slide(el,entering){
   if(!el.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const frames=[{transform:'translateY(0)'},{transform:'translateY(-100%)'}]
   await el.animate(entering?frames.reverse():frames,
-   {duration:680,fill:entering?'none':'forwards',easing:'cubic-bezier(.65,0,.24,1)'}).finished.catch(()=>{})
+   {duration:680,fill:entering?'none':'forwards',easing:'ease-in-out'}).finished.catch(()=>{})
 }
 
 // Keep the original content and audio mounted when the iframe closes.
-export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=false,src='/noor-v5/index.html?v=8'}){
+export default function NoorIntroV5({data,onOpen,onVenue,onFinish,resumeAtVenue=false,src='/noor-v5/index.html?v=11'}){
  const frame=useRef(null)
  const leaving=useRef(false)
  const [ready,setReady]=useState(false)

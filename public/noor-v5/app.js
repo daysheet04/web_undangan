@@ -21,7 +21,7 @@ const portraits = []
 // Three.js is only used for the camera matrices during room transitions.
 function prepareWalk() {
   if (!walkModule) {
-    walkModule = import('./walk.js?v=8').catch(() => null)
+    walkModule = import('./walk.js?v=11').catch(() => null)
   }
   return walkModule
 }
@@ -134,7 +134,11 @@ async function go(to){
  if(busy||to===index||to>3||to< -1)return
  busy=true
  const old=index
- nav.hidden=true
+ if(!nav.hidden && !reduce){
+  nav.inert=true
+  nav.animate({opacity:0},{duration:130,easing:'ease-out'})
+   .finished.then(()=>{if(nav.inert)nav.hidden=true})
+ }else nav.hidden=true
  if(to===-1){
  cover.hidden=false
  start.removeAttribute('aria-busy')
@@ -179,7 +183,10 @@ async function go(to){
 function showNavigation(to){
  $('#count').textContent='0'+(to+1)+' / 04'
  next.textContent='›';next.setAttribute('aria-label',to===3?'Lanjut ke undangan':'Selanjutnya')
- nav.hidden=false;busy=false
+ nav.inert=false
+ nav.hidden=false
+ if(!reduce)nav.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-in-out'})
+ busy=false
  // Paint the venue and its controls before React prepares the long invitation.
  if(to===3)requestAnimationFrame(()=>{
   if(!closed && index===3)callbacks.venue?.()

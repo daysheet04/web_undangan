@@ -1,6 +1,20 @@
 import {PerspectiveCamera,Matrix4,Frustum,Box3,Vector3} from './three.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
+// Integrate a smooth speed ramp at each end and cruise at constant speed
+// through the arches. Applying another ease to the middle caused a surge.
+function corridorProgress(t,entry){
+ const start=entry ? 0 : .15
+ const rampUp=entry ? .24 : .30
+ const rampDown=.26
+ const distance=1-start-(rampUp+rampDown)/2
+ const ramp=u=>u*u*u*(1-u/2)
+ if(t<=start)return 0
+ if(t<start+rampUp)return rampUp*ramp((t-start)/rampUp)/distance
+ if(t>1-rampDown)return 1-rampDown*ramp((1-t)/rampDown)/distance
+ return (t-start-rampUp/2)/distance
+}
+
 // World units are one gallery bay wide. Project each surface using the
 // same Three camera, keeping text sharp even on devices without WebGL.
 function buildRoute({old,to,rooms,files,descriptions}){
@@ -20,11 +34,15 @@ function buildRoute({old,to,rooms,files,descriptions}){
    new Vector3(x-w/2-.04, y-h/2-.04, z),
    new Vector3(x+w/2+.04, y+h/2+(cls==='gate' ? .5 : .04), z)
   )
-  surfaces.push({el,model,z,bounds})
+  // On axis the view fits inside the opening before we reach its plane.
+  // Skip the oversized, fully offscreen arch and lamp layers at that point.
+  const clearance=cls==='gate' ? .50 : cls==='lamp-pair' ? .36 : .015
+  surfaces.push({el,model,z,bounds,clearance})
   return el
  }
  function bay(i,x,z){
-  plane('room',x,0,z,1.006,1.006).style.backgroundImage=rooms[i].style.backgroundImage
+  // A resting room spans exactly one camera bay, like the static background.
+  plane('room',x,0,z,1,1).style.backgroundImage=rooms[i].style.backgroundImage
   // Separate mounting depths let the frame pass the lens ahead of the wall.
   if(i<3){
    const k=1-.19/F
@@ -55,16 +73,21 @@ function buildRoute({old,to,rooms,files,descriptions}){
  const css=new Array(16).fill(0)
  css[10]=1
  stage.append(route)
- function draw(u){
-  const a=smooth(u/.435),b=smooth((u-.15)/.85)
-  const curve=Math.sin(Math.PI*b)
-  camera.position.set(offset*(1-a)-side*.084*curve,.009*Math.sin(10*Math.PI*u)*Math.sin(Math.PI*u),F+(entry?4.22*(1-smooth(u)):4.22*(1-b)))
-  camera.rotation.set(-.075*curve,side*(.298*Math.sin(Math.PI*a)-.04*curve),-.012*side*Math.sin(Math.PI*2*a))
+ function draw(t){
+  // Complete the lateral turn before passing the first lamp. The quintic
+  // curve joins the straight corridor with zero speed and acceleration in X.
+  const u=clamp(t/.42)
+  const turn=u*u*u*(10+u*(6*u-15))
+  const x=offset*(1-turn)
+  const z=F+4.22*(1-corridorProgress(t,entry))
+  // Keep the horizon level and the destination centered down the hall.
+  camera.position.set(x,0,z)
+  camera.rotation.set(0,Math.atan2(x,z)*turn,0)
   camera.updateMatrixWorld()
   view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   frustum.setFromProjectionMatrix(view)
-  for(const {el,model,z,bounds} of surfaces){
-   const hidden=bounds!==null&&(camera.position.z<=z+.015||!frustum.intersectsBox(bounds))
+  for(const {el,model,z,bounds,clearance} of surfaces){
+   const hidden=bounds!==null&&(camera.position.z<=z+(x===0?clearance:.015)||!frustum.intersectsBox(bounds))
    if(el.hidden!==hidden)el.hidden=hidden
    if(hidden)continue
    const e=m.multiplyMatrices(view,model).elements
@@ -96,7 +119,12 @@ export async function walk({old,to,rooms,pic,info,arrive,files,descriptions,prep
  }
  const route=prepared||buildRoute({old,to,rooms,files,descriptions})
  route.element.style.visibility=''
- pic.hidden=info.hidden=true
+ // Blend the projected scene over the matching still for the first and last
+ // few frames. High-DPI browsers can rasterize the two layers differently.
+ const blendMs=112
+ route.element.style.opacity=old<0?'1':'0'
+ info.inert=true
+ let leaving=old>=0,landed=false
  const {draw}=route
  const duration=old<0?3150:2880
  // Start at the exact resting pose. A delayed frame (or a background tab)
@@ -109,13 +137,24 @@ export async function walk({old,to,rooms,pic,info,arrive,files,descriptions,prep
    if(previous!==undefined)elapsed+=Math.min(now-previous,1000/30)
    previous=now
    const t=clamp(elapsed/duration)
+   if(!landed && elapsed>=duration-blendMs){
+    if(old>=0)rooms[old].style.opacity=0
+    rooms[to].style.opacity=1
+    arrive()
+    landed=true
+   }
+   if(landed)route.element.style.opacity=smooth((duration-elapsed)/blendMs)
+   else if(leaving && elapsed<blendMs)route.element.style.opacity=smooth(elapsed/blendMs)
+   else if(leaving){
+    leaving=false
+    route.element.style.opacity='1'
+    pic.hidden=info.hidden=true
+   }
    draw(forward?t:1-t)
    if(t<1)requestAnimationFrame(frame);else done()
   }
   requestAnimationFrame(frame)
  })
  route.remove()
- if(old>=0)rooms[old].style.opacity=0
- rooms[to].style.opacity=1
- arrive()
+ info.inert=false
 }
